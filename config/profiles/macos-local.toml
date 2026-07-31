@@ -1,0 +1,12 @@
+profile = "macos-local"
+platform = "macos-arm64"
+
+# This profile records the already-running local services. It does not create,
+# replace, pull, or restart either Ollama or the Kokoro container.
+[llm]
+base_url = "http://127.0.0.1:11434/v1"
+model = "ministral-3:8b"
+
+[tts]
+base_url = "http://127.0.0.1:8880/v1"
+container_name = "kokoro"

@@ -65,6 +65,7 @@ class ResponseHandler(RealtimeBaseHandler):
         )
         st.response_usage.reset()
         st.current_response_id = None
+        st.response_created_emitted = False
         st.current_item_id = None
         st.content_index = 0
         st.in_response = False
@@ -170,6 +171,7 @@ class ResponseHandler(RealtimeBaseHandler):
 
         st.current_response_params = event.response
         st.current_response_id = _generate_id("resp")
+        st.response_created_emitted = True
         self._start_item(conn_id)
 
         cfg = st.runtime_config

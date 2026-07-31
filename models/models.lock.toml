@@ -1,0 +1,69 @@
+schema_version = 1
+inventory_date = "2026-07-31"
+
+[upstream]
+name = "huggingface/speech-to-speech"
+repository = "https://github.com/huggingface/speech-to-speech.git"
+release_tag = "v0.2.11"
+tag_object = "90a747c02a74fd5767aaa46a4ed5e60518869536"
+commit = "5ac2730e88a111229c5b56b94b515a1bd4d30c65"
+license = "Apache-2.0"
+
+[models.silero_vad]
+name = "Silero VAD v5"
+kind = "git-and-torch-hub"
+repository = "https://github.com/snakers4/silero-vad.git"
+revision = "6478567951ae5c9979ad7b234185b5515f4be7a1"
+release = "v5.1.2"
+license = "MIT"
+cache_environment_variable = "TORCH_HOME"
+source = "https://github.com/snakers4/silero-vad"
+
+[models.parakeet_mlx]
+name = "Parakeet TDT 0.6B v3 (MLX conversion)"
+kind = "huggingface-model"
+repository = "mlx-community/parakeet-tdt-0.6b-v3"
+revision = "ed2b7e8c15f9aaa0b5772e2efb986255eaef7e15"
+license = "CC-BY-4.0"
+cache_environment_variable = "HF_HOME"
+source = "https://huggingface.co/mlx-community/parakeet-tdt-0.6b-v3"
+original_source = "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3"
+
+[runtime_data.nltk.punkt_tab]
+package = "punkt_tab"
+category = "tokenizers"
+url = "https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/tokenizers/punkt_tab.zip"
+archive_sha256 = "e57f64187974277726a3417ca6f181ec5403676c717672eef6a748a7b20e0106"
+license = "See the package README and NLTK data index"
+
+[runtime_data.nltk.averaged_perceptron_tagger_eng]
+package = "averaged_perceptron_tagger_eng"
+category = "taggers"
+url = "https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/taggers/averaged_perceptron_tagger_eng.zip"
+archive_sha256 = "6025f530624335c67d6547d44757b357b4e79bae030a0383e9887a92c1718f0b"
+license = "MIT"
+
+[services.ollama_ministral]
+name = "Ministral 3 8B"
+kind = "ollama-model"
+model = "ministral-3:8b"
+digest = "sha256:1922accd5827ebe6829e536369195db25eaf664528dc66206d646ea3bb386b71"
+format = "GGUF"
+quantization = "Q4_K_M"
+license = "Apache-2.0"
+source = "https://ollama.com/library/ministral-3"
+upstream_source = "https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16"
+
+[services.kokoro]
+name = "Kokoro-82M Docker service"
+kind = "local-docker-image"
+image = "popshot/kokoro-server:arm64-cpu"
+image_id = "sha256:944de1307fc61cd9599b254a8bc12366ec925a2acf9b722809751c51abb0a1cd"
+repository = "https://github.com/hwdsl2/docker-kokoro"
+source_revision = "632cf460d452cfed7b83fd3f040732acebd87e62"
+server_license = "MIT"
+model = "hexgrad/Kokoro-82M"
+model_license = "Apache-2.0"
+model_source = "https://huggingface.co/hexgrad/Kokoro-82M"
+redistribution_note = "The local image has no registry RepoDigest; verify its image ID and bundled LICENSE.md before redistribution."
+usage_counts_opt_out = true

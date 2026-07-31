@@ -151,6 +151,7 @@ activemq-data/
 .env
 .envrc
 .venv
+.uv-cache/
 env/
 venv/
 ENV/
@@ -228,4 +229,13 @@ dmypy.json
 .coverage
 cover/
 .tox/
-uv.lock
+
+# Popshot local state and model caches
+.DS_Store
+**/.DS_Store
+.env.*
+!.env.example
+models/cache/
+*.wav
+*.pcm
+*.mp3

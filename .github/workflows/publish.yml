@@ -1,9 +1,6 @@
-name: Publish
+name: Upstream publish (disabled in Popshot fork)
 
 on:
-  push:
-    tags:
-      - "v*"
   workflow_dispatch:
 
 permissions:
@@ -32,6 +29,8 @@ jobs:
           path: dist/*
 
   publish:
+    # This fork must never publish the upstream speech-to-speech distribution.
+    if: ${{ false }}
     needs: build
     runs-on: ubuntu-latest
     environment:

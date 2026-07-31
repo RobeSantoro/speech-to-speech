@@ -153,17 +153,16 @@ class AudioHandler(RealtimeBaseHandler):
     def encode_audio_chunk(self, conn_id: str, audio: bytes) -> list[ServerEvent]:
         """Encode a raw PCM audio chunk, emitting ResponseCreated on the first chunk.
 
-        When ``handle_response_create`` already allocated the response,
-        ``current_response_id`` is set and no duplicate event is emitted.
-        For the implicit-response path (VAD -> STT -> LLM -> TTS, no
-        ``response.create``), ``current_response_id`` is still ``None``
-        and the event is emitted here on the first audio chunk.
+        When ``handle_response_create`` already emitted the event, no duplicate
+        is sent. In the implicit-response path, assistant transcript metadata
+        can allocate the response before the first audio chunk, so event
+        emission is tracked separately from response allocation.
         """
         response = self._service.response
         st = self._state(conn_id)
 
         events: list[ServerEvent] = []
-        need_created = st.current_response_id is None
+        need_created = not st.response_created_emitted
         resp_id, item_id = response._ensure_response(conn_id)
         if need_created:
             events.append(
@@ -173,6 +172,7 @@ class AudioHandler(RealtimeBaseHandler):
                     response=response._build_response(conn_id, "in_progress"),
                 )
             )
+            st.response_created_emitted = True
         rp = st.current_response_params
         client_out_rate = None
         if rp and rp.audio and rp.audio.output and rp.audio.output.format:

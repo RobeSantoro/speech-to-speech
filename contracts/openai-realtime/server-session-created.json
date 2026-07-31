@@ -1,0 +1,8 @@
+{
+  "event_id": "event_server_001",
+  "type": "session.created",
+  "session": {
+    "id": "sess_fixture",
+    "type": "realtime"
+  }
+}

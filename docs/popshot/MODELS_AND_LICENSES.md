@@ -1,0 +1,29 @@
+# Models, caches, and attribution
+
+The machine-readable inventory is `models/models.lock.toml`. It is the source of truth for identity; this file explains handling and attribution.
+
+## Cache policy
+
+- Hugging Face snapshots use `POPSHOT_HF_HOME` (default `~/.cache/huggingface`). Parakeet is fetched by full revision with `snapshot_download`.
+- Torch Hub uses `POPSHOT_TORCH_HOME` (default `~/.cache/torch`). Silero is fetched only from its pinned Git commit.
+- NLTK tokenizer/tagger data uses `POPSHOT_NLTK_DATA` and is acquired only through `models-fetch nltk`; both archives have exact SHA-256 pins in the model lock and are verified before extraction. Pipeline import and startup never download them.
+- Ollama owns its model store. This repository verifies the full manifest digest but does not duplicate or pull the model.
+- Docker owns the Kokoro layers and `kokoro-data` volume. This repository verifies container name, image ID, HTTP model advertisement, and usage-count opt-out.
+- No model, voice asset, generated audio, or cache is committed. Use `POPSHOT_OFFLINE=true` after explicit prefetch; Step 2 must fail fast if required artifacts are absent.
+
+## License inventory
+
+| Component | Identity | License / obligation |
+|---|---|---|
+| Hugging Face speech-to-speech | `v0.2.11` / locked commit | Apache-2.0; retain upstream notice and license. |
+| Silero VAD v5 | `v5.1.2` / locked Git commit | MIT; retain copyright and license on redistribution. |
+| NVIDIA Parakeet TDT 0.6B v3, MLX conversion | locked Hugging Face revision | CC BY 4.0; attribution is required. Preserve NVIDIA/original-model attribution and the conversion model card. |
+| NLTK `punkt_tab` and English perceptron-tagger data | locked archive SHA-256 values | Preserve each package's bundled README/license metadata; the English tagger declares MIT in the NLTK data index. |
+| Ministral 3 8B in Ollama | locked Ollama manifest digest | Apache-2.0 according to the current Mistral model card and bundled Ollama license. |
+| `docker-kokoro` server | locked source commit and local image ID | MIT according to `/opt/src/LICENSE.md` in the inspected image. |
+| Kokoro-82M model | managed inside the container | Apache-2.0 according to the model card and image notice. |
+| Container transitive software | current inspected image | Bundled notice lists BSD-3-Clause components and FFmpeg LGPL/GPL variants; review the built feature set before redistributing the image. |
+
+Primary references: [speech-to-speech](https://github.com/huggingface/speech-to-speech), [Silero license](https://github.com/snakers4/silero-vad/blob/master/LICENSE), [Parakeet MLX model card](https://huggingface.co/mlx-community/parakeet-tdt-0.6b-v3), [NVIDIA original model card](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), [Ministral model card](https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16), [Kokoro model card](https://huggingface.co/hexgrad/Kokoro-82M), and [docker-kokoro](https://github.com/hwdsl2/docker-kokoro).
+
+Licenses and model cards can change independently of code. Revalidate every URL, license identifier, revision, attribution text, and container-bundled notice before upgrading or distributing artifacts. This inventory is engineering metadata, not legal advice.

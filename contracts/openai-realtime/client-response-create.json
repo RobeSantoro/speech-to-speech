@@ -1,0 +1,7 @@
+{
+  "event_id": "event_client_003",
+  "type": "response.create",
+  "response": {
+    "modalities": ["audio"]
+  }
+}

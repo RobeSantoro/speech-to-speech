@@ -159,6 +159,7 @@ class ConnState(BaseModel):
     audio_buffer_has_data: bool = False
     audio_remainder: bytes = b""
     current_response_id: Optional[str] = None
+    response_created_emitted: bool = False
     current_item_id: Optional[str] = None
     content_index: int = 0
     input_content_index: int = 0

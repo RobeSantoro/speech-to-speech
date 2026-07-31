@@ -729,6 +729,23 @@ class TestEncodeAudioChunk:
         assert isinstance(events[0], ResponseAudioDeltaEvent)
         assert events[0].content_index == 1
 
+    def test_assistant_transcript_before_audio_still_emits_response_created(self, service, conn_id):
+        transcript_events = service.dispatch_pipeline_event(conn_id, AssistantTextEvent(text="Hello there"))
+        assert len(transcript_events) == 1
+        assert isinstance(transcript_events[0], ResponseAudioTranscriptDoneEvent)
+
+        audio_events = service.encode_audio_chunk(conn_id, _pcm_bytes(256))
+        assert isinstance(audio_events[0], ResponseCreatedEvent)
+        assert isinstance(audio_events[1], ResponseAudioDeltaEvent)
+
+    def test_explicit_response_create_does_not_duplicate_response_created_on_audio(self, service, conn_id):
+        created = service.handle_response_create(conn_id, ResponseCreateEvent(type="response.create"))
+        assert isinstance(created, ResponseCreatedEvent)
+
+        audio_events = service.encode_audio_chunk(conn_id, _pcm_bytes(256))
+        assert len(audio_events) == 1
+        assert isinstance(audio_events[0], ResponseAudioDeltaEvent)
+
     def test_response_created_includes_metadata(self, service, conn_id):
         from openai.types.realtime.realtime_response_create_params import RealtimeResponseCreateParams
 

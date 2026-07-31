@@ -7,7 +7,7 @@ name = "speech-to-speech"
 version = "0.2.11"
 description = "Low-latency speech-to-speech pipeline"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11,<3.12"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [
@@ -18,9 +18,7 @@ classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
     "Topic :: Multimedia :: Sound/Audio :: Speech",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
@@ -47,18 +45,11 @@ dependencies = [
     "uvicorn>=0.30.0",
     "websockets>=12.0",
     "nano-parakeet>=0.2.0; platform_system != 'Darwin'",
-    "faster-qwen3-tts[ggml]>=0.3.2; platform_system != 'Darwin' and platform_system != 'Windows'",
-    "faster-qwen3-tts>=0.3.2; platform_system == 'Windows'",
     "lingua-language-detector>=2.0.2",
     "miniaudio==1.61; platform_system == 'Darwin'",
     "mlx==0.31.1; platform_system == 'Darwin'",
     "mlx-audio==0.4.2; platform_system == 'Darwin'",
-    "mlx-lm==0.31.1; platform_system == 'Darwin'",
     "mlx-metal==0.31.1; platform_system == 'Darwin'",
-    "misaki>=0.9.4; platform_system == 'Darwin'",
-    "espeakng-loader>=0.2.4; platform_system == 'Darwin'",
-    "spacy>=3.8.4; platform_system == 'Darwin'",
-    "phonemizer-fork>=3.3.2; platform_system == 'Darwin'",
 ]
 
 [project.optional-dependencies]
@@ -118,7 +109,15 @@ asyncio_mode = "auto"
 
 [tool.uv]
 package = true
-prerelease = "allow"
+required-version = "==0.9.16"
+prerelease = "if-necessary-or-explicit"
+environments = [
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+]
+
+[tool.uv.workspace]
+members = ["packages/popshot-realtime"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -129,7 +128,7 @@ exclude = ["tests*"]
 speech_to_speech = ["TTS/*.wav"]
 
 [tool.ruff]
-src = ["src"]
+src = ["src", "packages/popshot-realtime/src"]
 line-length = 120
 
 [tool.ruff.lint]
@@ -137,7 +136,7 @@ select = ["E", "F", "I", "W"]
 ignore = ["E501"]
 
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.11"
 ignore_missing_imports = true
 warn_unused_configs = true
 check_untyped_defs = false

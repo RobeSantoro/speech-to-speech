@@ -10,11 +10,14 @@ Model supports 8 languages with multiple voices per language.
 
 from __future__ import annotations
 
+import audioop
 import logging
+import os
 from sys import platform
 from threading import Event
 from typing import Any, Iterator, Optional
 
+import httpx
 import numpy as np
 from rich.console import Console
 
@@ -96,6 +99,12 @@ class KokoroTTSHandler(BaseHandler[TTSIn, TTSOut]):
         gen_kwargs: dict[str, Any] | None = None,
         cancel_scope: CancelScope | None = None,
         speculative_turns: SpeculativeTurnTracker | None = None,
+        base_url: Optional[str] = None,
+        api_key: Optional[str] = None,
+        response_format: str = "pcm",
+        stream_format: str = "audio",
+        request_timeout_s: float = 60.0,
+        http_transport: httpx.BaseTransport | None = None,
     ) -> None:
         """
         Initialize the Kokoro TTS model.
@@ -118,6 +127,30 @@ class KokoroTTSHandler(BaseHandler[TTSIn, TTSOut]):
         self.blocksize = blocksize
         self.cancel_scope = cancel_scope
         self.speculative_turns = speculative_turns
+        self.base_url = base_url.rstrip("/") if base_url else None
+        self.api_key = api_key or os.environ.get("KOKORO_API_KEY")
+        self.response_format = response_format
+        self.stream_format = stream_format
+        self.request_timeout_s = request_timeout_s
+
+        if self.base_url:
+            if self.response_format != "pcm" or self.stream_format != "audio":
+                raise ValueError(
+                    "The realtime Kokoro HTTP backend requires response_format='pcm' and stream_format='audio'"
+                )
+            headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
+            self.http_client = httpx.Client(
+                headers=headers,
+                timeout=httpx.Timeout(self.request_timeout_s, connect=min(5.0, self.request_timeout_s)),
+                transport=http_transport,
+            )
+            self.backend = "http"
+            self.model_name = "kokoro"
+            self.device = "http"
+            self._initial_voice = self.voice
+            self._initial_lang_code = self.lang_code
+            self.warmup()
+            return
 
         # Determine device
         if device == "auto":
@@ -216,6 +249,15 @@ class KokoroTTSHandler(BaseHandler[TTSIn, TTSOut]):
         """Warm up the model with a dummy inference."""
         logger.info(f"Warming up {self.__class__.__name__}")
 
+        if self.backend == "http":
+            response = self.http_client.get(f"{self.base_url}/models")
+            response.raise_for_status()
+            model_ids = {item.get("id") for item in response.json().get("data", [])}
+            if self.model_name not in model_ids:
+                raise RuntimeError(f"External Kokoro service does not advertise model {self.model_name!r}")
+            logger.info("External Kokoro HTTP service is ready")
+            return
+
         # Run a short dummy inference to warm up the model
         if self.backend == "mlx":
             for _ in self.model.generate(
@@ -272,10 +314,53 @@ class KokoroTTSHandler(BaseHandler[TTSIn, TTSOut]):
         if voice:
             self.voice = voice
 
-        if self.backend == "mlx":
+        if self.backend == "http":
+            yield from self._process_http(text)
+        elif self.backend == "mlx":
             yield from self._process_mlx(text, language_code)
         else:
             yield from self._process_kokoro(text, language_code)
+
+    def _process_http(self, text: str) -> Iterator[bytes]:
+        """Stream 24 kHz PCM16 from the external Kokoro API and emit pipeline-rate PCM16."""
+        gen = self.cancel_scope.generation if self.cancel_scope else None
+        payload = {
+            "model": self.model_name,
+            "input": text,
+            "voice": self.voice,
+            "response_format": self.response_format,
+            "stream_format": self.stream_format,
+            "speed": self.speed,
+        }
+        block_bytes = self.blocksize * 2
+        source_remainder = b""
+        output_buffer = bytearray()
+        rate_state: tuple | None = None
+
+        with self.http_client.stream("POST", f"{self.base_url}/audio/speech", json=payload) as response:
+            response.raise_for_status()
+            content_type = response.headers.get("content-type", "").split(";", 1)[0]
+            if content_type != "audio/pcm":
+                raise RuntimeError(f"External Kokoro returned {content_type!r}, expected 'audio/pcm'")
+            for incoming in response.iter_bytes(chunk_size=8192):
+                if gen is not None and self.cancel_scope is not None and self.cancel_scope.is_stale(gen):
+                    logger.info("External Kokoro TTS request cancelled (interruption)")
+                    return
+                source = source_remainder + incoming
+                even_length = len(source) - (len(source) % 2)
+                source_remainder = source[even_length:]
+                if even_length:
+                    converted, rate_state = audioop.ratecv(source[:even_length], 2, 1, 24000, 16000, rate_state)
+                    output_buffer.extend(converted)
+                while len(output_buffer) >= block_bytes:
+                    yield bytes(output_buffer[:block_bytes])
+                    del output_buffer[:block_bytes]
+
+        if source_remainder:
+            raise RuntimeError("External Kokoro returned an incomplete PCM16 sample")
+        if output_buffer:
+            output_buffer.extend(b"\x00" * (block_bytes - len(output_buffer)))
+            yield bytes(output_buffer)
 
     def _process_mlx(self, llm_sentence: str, language_code: Optional[str] = None) -> Iterator[np.ndarray]:
         """Process using MLX backend with Apple Silicon optimizations."""
@@ -411,6 +496,10 @@ class KokoroTTSHandler(BaseHandler[TTSIn, TTSOut]):
                 self._voice_tensor = self._pipeline.load_voice(self.voice)
             except Exception as e:
                 logger.warning(f"Failed to restore initial voice/language on session end: {e}")
+
+    def cleanup(self) -> None:
+        if self.backend == "http":
+            self.http_client.close()
         else:
             from kokoro import KPipeline
 

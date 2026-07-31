@@ -1,3 +1,10 @@
+> [!IMPORTANT]
+> This checkout is the controlled upstream foundation for **Popshot Realtime**. The selected local stack is
+> **Silero VAD v5 → Parakeet TDT (MLX) → Ministral 3 8B through local Ollama → Kokoro-82M through the existing Docker service**.
+> Steps 1 and 2 are complete: the pinned macOS stack serves an OpenAI Realtime-compatible WebSocket at `ws://127.0.0.1:8000/v1/realtime` and passes a full spoken-turn smoke test. Work stops before `popshot-app` integration.
+>
+> Start with [`docs/popshot/FOUNDATION.md`](docs/popshot/FOUNDATION.md), then [`docs/popshot/MACOS_BRINGUP.md`](docs/popshot/MACOS_BRINGUP.md). Run `make step2-verify`; use `make serve` and `make smoke` to repeat the live check.
+
 <div align="center">
   <div>&nbsp;</div>
   <img src="https://raw.githubusercontent.com/huggingface/speech-to-speech/main/logo.png" width="600"/>

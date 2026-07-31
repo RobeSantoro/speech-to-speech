@@ -1,0 +1,8 @@
+{
+  "event_id": "event_server_003",
+  "type": "response.done",
+  "response": {
+    "id": "resp_fixture",
+    "status": "completed"
+  }
+}

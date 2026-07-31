@@ -25,6 +25,10 @@ logger = logging.getLogger(__name__)
 
 VADInput: TypeAlias = bytes | tuple[bytes, RuntimeConfig]
 
+# Popshot upstream patch: torch.hub otherwise resolves the mutable default branch.
+# Keep this in sync with models/models.lock.toml.
+SILERO_VAD_REPOSITORY = "snakers4/silero-vad:6478567951ae5c9979ad7b234185b5515f4be7a1"
+
 
 @dataclass
 class _PendingShortSegment:
@@ -93,7 +97,7 @@ class VADHandler(BaseHandler[VADIn, VADOut]):
         self.short_segment_merge_ms = max(0, short_segment_merge_ms)
         self._last_turn_detection: dict | None = None
         self.model, _ = torch.hub.load(
-            "snakers4/silero-vad",
+            SILERO_VAD_REPOSITORY,
             "silero_vad",
             trust_repo=True,
             skip_validation=True,

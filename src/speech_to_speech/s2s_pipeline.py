@@ -68,20 +68,30 @@ from speech_to_speech.STT.transcription_notifier import TranscriptionNotifier
 from speech_to_speech.utils.thread_manager import ThreadManager
 from speech_to_speech.VAD.vad_handler import VADHandler
 
-# Ensure that the necessary NLTK resources are available
-try:
-    nltk.data.find("tokenizers/punkt_tab")
-except (LookupError, OSError):
-    nltk.download("punkt_tab")
-try:
-    nltk.data.find("tokenizers/averaged_perceptron_tagger_eng")
-except (LookupError, OSError):
-    nltk.download("averaged_perceptron_tagger_eng")
+NLTK_RESOURCES = (
+    ("tokenizers/punkt_tab", "punkt_tab"),
+    ("taggers/averaged_perceptron_tagger_eng", "averaged_perceptron_tagger_eng"),
+)
+
+
+def ensure_nltk_resources() -> None:
+    """Fail fast instead of silently downloading data during import/startup."""
+    missing = []
+    for resource_path, package_name in NLTK_RESOURCES:
+        try:
+            nltk.data.find(resource_path)
+        except (LookupError, OSError):
+            missing.append(package_name)
+    if missing:
+        raise RuntimeError(
+            "Missing NLTK runtime data: "
+            f"{', '.join(missing)}. Run `popshot-realtime models-fetch nltk` before starting the server."
+        )
+
 
 # caching allows ~50% compilation time reduction
 # see https://docs.google.com/document/d/1y5CRfMLdwEoF1nTk9q8qEu1mgMUuUtvhklPKJ2emLU8/edit#heading=h.o2asbxsrp1ma
-CURRENT_DIR = Path(__file__).resolve().parent
-os.environ["TORCHINDUCTOR_CACHE_DIR"] = os.path.join(CURRENT_DIR, "tmp")
+os.environ.setdefault("TORCHINDUCTOR_CACHE_DIR", str(Path.home() / ".cache/speech-to-speech/torchinductor"))
 
 console = Console()
 logger = logging.getLogger(__name__)
@@ -982,6 +992,7 @@ def get_tts_handler(
 
 
 def main() -> None:
+    ensure_nltk_resources()
     args = parse_arguments()
 
     setup_logger(args.module_kwargs.log_level)

@@ -1,0 +1,60 @@
+schema_version = 1
+profile = "base"
+platform = "macos-arm64"
+
+[server]
+host = "127.0.0.1"
+port = 8000
+websocket_path = "/v1/realtime"
+log_level = "info"
+
+[vad]
+provider = "silero-vad"
+repository = "snakers4/silero-vad"
+revision = "6478567951ae5c9979ad7b234185b5515f4be7a1"
+sample_rate = 16000
+threshold = 0.6
+min_silence_ms = 64
+min_speech_ms = 384
+
+[stt]
+provider = "parakeet-tdt"
+backend = "mlx"
+repository = "mlx-community/parakeet-tdt-0.6b-v3"
+revision = "ed2b7e8c15f9aaa0b5772e2efb986255eaef7e15"
+
+[llm]
+provider = "ollama"
+protocol = "openai-chat-completions"
+base_url = "http://127.0.0.1:11434/v1"
+model = "ministral-3:8b"
+expected_digest = "sha256:1922accd5827ebe6829e536369195db25eaf664528dc66206d646ea3bb386b71"
+temperature = 0.15
+
+[tts]
+provider = "kokoro-http"
+base_url = "http://127.0.0.1:8880/v1"
+model = "kokoro"
+voice = "af_heart"
+response_format = "pcm"
+stream_format = "audio"
+speed = 1.0
+container_name = "kokoro"
+expected_image_id = "sha256:944de1307fc61cd9599b254a8bc12366ec925a2acf9b722809751c51abb0a1cd"
+
+[cache]
+huggingface_home = "~/.cache/huggingface"
+torch_home = "~/.cache/torch"
+nltk_data = "~/.cache/popshot-realtime/nltk_data"
+runtime_home = "~/.cache/popshot-realtime"
+offline = false
+
+[security]
+allow_non_loopback_bind = false
+allow_remote_backends = false
+
+[runtime]
+num_pipelines = 1
+enable_live_transcription = true
+live_transcription_update_interval = 0.5
+kokoro_request_timeout_s = 60.0
