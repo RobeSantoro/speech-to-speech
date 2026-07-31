@@ -11,6 +11,7 @@ from huggingface_hub.errors import LocalEntryNotFoundError
 
 from popshot_realtime.config import AppConfig
 from popshot_realtime.services import CheckResult, check_kokoro_http, check_kokoro_image, check_ollama
+from popshot_realtime.system_prompt import CHAT_SYSTEM_PROMPT
 
 
 @dataclass(frozen=True)
@@ -82,6 +83,8 @@ def runtime_argv(config: AppConfig, artifacts: RuntimeArtifacts) -> list[str]:
         "chat-completions",
         "--model_name",
         config.llm.model,
+        "--init_chat_prompt",
+        CHAT_SYSTEM_PROMPT,
         "--responses_api_base_url",
         config.llm.base_url,
         "--tts",
