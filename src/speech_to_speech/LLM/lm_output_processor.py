@@ -118,26 +118,27 @@ class LMOutputProcessor(BaseHandler[LLMOut, TTSIn]):
             logger.debug("Dropping stale LLM chunk for turn=%s rev=%s", lm_output.turn_id, lm_output.turn_revision)
             return
 
-        logger.debug(f"LM processor: text='{lm_output.text}', tools={lm_output.tools}")
+        sanitized_text = lm_output.text.replace("*", "")
+        logger.debug(f"LM processor: text='{sanitized_text}', tools={lm_output.tools}")
 
         if self.text_output_queue is not None:
             event = AssistantTextEvent(
-                text=lm_output.text,
+                text=sanitized_text,
                 turn_id=lm_output.turn_id,
                 turn_revision=lm_output.turn_revision,
                 cancel_generation=lm_output.cancel_generation,
             )
             if lm_output.tools:
                 event.tools = lm_output.tools
-                logger.info(f"Sending to clients: text='{lm_output.text}', tools={[t.name for t in lm_output.tools]}")
+                logger.info(f"Sending to clients: text='{sanitized_text}', tools={[t.name for t in lm_output.tools]}")
             else:
-                logger.debug(f"Sending to clients: text='{lm_output.text}' (no tools)")
+                logger.debug(f"Sending to clients: text='{sanitized_text}' (no tools)")
             self.text_output_queue.put(event)
 
-        if lm_output.text and response_wants_audio(lm_output.response):
-            logger.debug(f"Forwarding to TTS: '{lm_output.text}'")
+        if sanitized_text and response_wants_audio(lm_output.response):
+            logger.debug(f"Forwarding to TTS: '{sanitized_text}'")
             yield TTSInput(
-                text=lm_output.text,
+                text=sanitized_text,
                 language_code=lm_output.language_code,
                 runtime_config=lm_output.runtime_config,
                 response=lm_output.response,

@@ -525,15 +525,16 @@ def _build_realtime_pipeline_unit(
         vars(kw)["speculative_turns"] = speculative_turns
 
     if module_kwargs.llm_backend in ("responses-api", "chat-completions"):
-        chat_size = vars(responses_api_kw).get("chat_size", 10)
+        lm_runtime_defaults = vars(responses_api_kw)
     else:
-        chat_size = vars(lm_kw).get("chat_size", 10)
+        lm_runtime_defaults = vars(lm_kw)
 
     service = RealtimeService(
         text_prompt_queue=text_prompt_queue,
         should_listen=should_listen,
-        chat_size=chat_size,
+        chat_size=lm_runtime_defaults.get("chat_size", 10),
         speculative_turns=speculative_turns,
+        initial_instructions=lm_runtime_defaults.get("init_chat_prompt"),
     )
 
     if module_kwargs.enable_live_transcription:

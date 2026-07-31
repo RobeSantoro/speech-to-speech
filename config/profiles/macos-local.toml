@@ -9,6 +9,6 @@ model = "ministral-3:8b"
 
 [tts]
 base_url = "http://127.0.0.1:8880/v1"
-voice = "im_nicola"
+voice = "if_sara"
 speed = 1.1
 container_name = "kokoro"

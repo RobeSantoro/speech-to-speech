@@ -99,6 +99,46 @@ def test_audio_chunk_is_forwarded_to_tts():
     assert outputs[0].text == "hello"
 
 
+def test_asterisks_are_removed_before_client_and_tts_output():
+    tracker = SpeculativeTurnTracker()
+    tracker.observe("turn_1", 0)
+    processor = _processor(tracker)
+
+    outputs = list(
+        processor.process(
+            LLMResponseChunk(
+                text="Ciao **Roberto**, *piacere*.",
+                turn_id="turn_1",
+                turn_revision=0,
+                response=RealtimeResponseCreateParams(output_modalities=["audio"]),
+            )
+        )
+    )
+
+    assert outputs[0].text == "Ciao Roberto, piacere."
+    assert processor.text_output_queue.get_nowait().text == "Ciao Roberto, piacere."
+
+
+def test_asterisk_only_chunk_is_not_forwarded_to_tts():
+    tracker = SpeculativeTurnTracker()
+    tracker.observe("turn_1", 0)
+    processor = _processor(tracker)
+
+    outputs = list(
+        processor.process(
+            LLMResponseChunk(
+                text="***",
+                turn_id="turn_1",
+                turn_revision=0,
+                response=RealtimeResponseCreateParams(output_modalities=["audio"]),
+            )
+        )
+    )
+
+    assert outputs == []
+    assert processor.text_output_queue.get_nowait().text == ""
+
+
 def test_empty_modalities_is_forwarded_to_tts():
     tracker = SpeculativeTurnTracker()
     tracker.observe("turn_1", 0)

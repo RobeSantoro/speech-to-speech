@@ -89,6 +89,24 @@ class TestConnectionLifecycle:
         with pytest.raises(KeyError):
             service._state(sid)
 
+    def test_register_applies_initial_instructions_to_each_session(self):
+        service = RealtimeService(initial_instructions="Sei Popshot.")
+
+        first = service.register()
+        service.handle_session_update(
+            first,
+            SessionUpdateEvent(
+                type="session.update",
+                session={"type": "realtime", "audio": {"output": {"voice": "im_nicola"}}},
+            ),
+        )
+        assert service.build_session_created(first).session.instructions == "Sei Popshot."
+        service.unregister(first)
+
+        second = service.register()
+        assert service.build_session_created(second).session.instructions == "Sei Popshot."
+        service.unregister(second)
+
     def test_build_session_created(self, service, conn_id, runtime_config):
         service.handle_session_update(
             conn_id,
