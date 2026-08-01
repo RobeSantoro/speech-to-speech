@@ -15,7 +15,7 @@ def test_macos_profile_loads_expected_local_stack() -> None:
     assert config.stt.repository == "mlx-community/parakeet-tdt-0.6b-v3"
     assert config.llm.model == "ministral-3:8b"
     assert config.tts.provider == "kokoro-http"
-    assert config.tts.voice == "im_nicola"
+    assert config.tts.voice == "if_sara"
     assert config.tts.speed == 1.1
 
 

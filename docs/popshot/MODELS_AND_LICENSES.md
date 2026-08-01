@@ -10,6 +10,7 @@ The machine-readable inventory is `models/models.lock.toml`. It is the source of
 - Ollama owns its model store. This repository verifies the full manifest digest but does not duplicate or pull the model.
 - Docker owns the Kokoro layers and `kokoro-data` volume. This repository verifies container name, image ID, HTTP model advertisement, and usage-count opt-out.
 - No model, voice asset, generated audio, or cache is committed. Use `POPSHOT_OFFLINE=true` after explicit prefetch; Step 2 must fail fast if required artifacts are absent.
+- macOS acoustic echo cancellation uses Apple system frameworks. It downloads no AEC model, bundles no DSP weights, and produces no audio recording.
 
 ## License inventory
 
@@ -23,7 +24,8 @@ The machine-readable inventory is `models/models.lock.toml`. It is the source of
 | `docker-kokoro` server | locked source commit and local image ID | MIT according to `/opt/src/LICENSE.md` in the inspected image. |
 | Kokoro-82M model | managed inside the container | Apache-2.0 according to the model card and image notice. |
 | Container transitive software | current inspected image | Bundled notice lists BSD-3-Clause components and FFmpeg LGPL/GPL variants; review the built feature set before redistributing the image. |
+| Apple VoiceProcessingIO / AVFAudio | macOS 14+ system frameworks from the installed Apple SDK | System-provided client dependency; no Apple framework binary, AEC model, or DSP asset is redistributed by this repository. Review the applicable Apple SDK and macOS terms for distribution. |
 
-Primary references: [speech-to-speech](https://github.com/huggingface/speech-to-speech), [Silero license](https://github.com/snakers4/silero-vad/blob/master/LICENSE), [Parakeet MLX model card](https://huggingface.co/mlx-community/parakeet-tdt-0.6b-v3), [NVIDIA original model card](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), [Ministral model card](https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16), [Kokoro model card](https://huggingface.co/hexgrad/Kokoro-82M), and [docker-kokoro](https://github.com/hwdsl2/docker-kokoro).
+Primary references: [speech-to-speech](https://github.com/huggingface/speech-to-speech), [Silero license](https://github.com/snakers4/silero-vad/blob/master/LICENSE), [Parakeet MLX model card](https://huggingface.co/mlx-community/parakeet-tdt-0.6b-v3), [NVIDIA original model card](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), [Ministral model card](https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16), [Kokoro model card](https://huggingface.co/hexgrad/Kokoro-82M), [docker-kokoro](https://github.com/hwdsl2/docker-kokoro), and [Apple voice processing](https://developer.apple.com/videos/play/wwdc2023/10235/).
 
 Licenses and model cards can change independently of code. Revalidate every URL, license identifier, revision, attribution text, and container-bundled notice before upgrading or distributing artifacts. This inventory is engineering metadata, not legal advice.

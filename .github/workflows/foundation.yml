@@ -30,3 +30,6 @@ jobs:
           enable-cache: true
       - run: uv sync --package popshot-realtime --group dev --locked
       - run: make verify
+      - name: Build and test CoreAudio AEC bridge
+        if: runner.os == 'macOS'
+        run: make aec-native-test

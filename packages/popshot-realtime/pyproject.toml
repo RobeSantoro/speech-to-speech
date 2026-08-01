@@ -17,9 +17,15 @@ dependencies = [
 
 [project.optional-dependencies]
 upstream = ["speech-to-speech"]
+client = [
+    "openai==2.28.0",
+    "sounddevice==0.5.3; platform_system == 'Darwin'",
+    "sounddevice>=0.5.0; platform_system != 'Darwin'",
+]
 
 [project.scripts]
 popshot-realtime = "popshot_realtime.cli:main"
+popshot-listen-realtime = "popshot_realtime.realtime_client:main"
 
 [dependency-groups]
 dev = [

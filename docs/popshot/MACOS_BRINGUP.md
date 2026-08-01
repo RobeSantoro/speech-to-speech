@@ -1,6 +1,6 @@
 # Step 2: macOS local pipeline bring-up
 
-This stage binds the pinned foundation to the selected local chain and stops before Popshot integration:
+This stage binds the pinned foundation to the selected local chain and stops before Popshot app integration:
 
 ```text
 ws://127.0.0.1:8000/v1/realtime
@@ -60,7 +60,7 @@ The smoke command asks the existing Kokoro service to synthesize a short user pr
 - Server shutdown is graceful and does not restart, replace, or mutate Ollama or Docker.
 - No file under `/Users/robesantoro/POP/popshot-app` is changed.
 
-This is the stopping point requested for the project. Client wiring, UI behavior, production authentication/TLS, deployment, Linux/CUDA, load testing, and product telemetry are later work.
+The Popshot-owned macOS interactive client now adds CoreAudio acoustic echo cancellation without beginning `popshot-app` integration. Build, diagnostics, fallback behavior, and the required live speakerphone acceptance procedure are documented in [macOS full-duplex AEC](AEC.md). UI behavior, production authentication/TLS, deployment, Linux/CUDA, load testing, and product telemetry remain later work.
 
 ## Verified checkpoint
 

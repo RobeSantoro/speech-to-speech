@@ -1,9 +1,9 @@
 > [!IMPORTANT]
 > This checkout is the controlled upstream foundation for **Popshot Realtime**. The selected local stack is
 > **Silero VAD v5 → Parakeet TDT (MLX) → Ministral 3 8B through local Ollama → Kokoro-82M through the existing Docker service**.
-> Steps 1 and 2 are complete: the pinned macOS stack serves an OpenAI Realtime-compatible WebSocket at `ws://127.0.0.1:8000/v1/realtime` and passes a full spoken-turn smoke test. Work stops before `popshot-app` integration.
+> Steps 1 and 2 are complete: the pinned macOS stack serves an OpenAI Realtime-compatible WebSocket at `ws://127.0.0.1:8000/v1/realtime` and passes a full spoken-turn smoke test. The Step 3 Popshot-owned client adds Apple VoiceProcessingIO acoustic echo cancellation for speakerphone-style barge-in. No `popshot-app` integration has started.
 >
-> Start with [`docs/popshot/FOUNDATION.md`](docs/popshot/FOUNDATION.md), then [`docs/popshot/MACOS_BRINGUP.md`](docs/popshot/MACOS_BRINGUP.md). Run `make step2-verify`; use `make serve` and `make smoke` to repeat the live check.
+> Start with [`docs/popshot/FOUNDATION.md`](docs/popshot/FOUNDATION.md), then [`docs/popshot/MACOS_BRINGUP.md`](docs/popshot/MACOS_BRINGUP.md) and [`docs/popshot/AEC.md`](docs/popshot/AEC.md). Run `make step3-verify`; use `make serve` and `make smoke` to repeat the live pipeline check. Device-specific AEC effectiveness is proven with the documented live acceptance procedure.
 
 <div align="center">
   <div>&nbsp;</div>

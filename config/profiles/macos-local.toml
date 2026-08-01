@@ -7,6 +7,10 @@ platform = "macos-arm64"
 base_url = "http://127.0.0.1:11434/v1"
 model = "ministral-3:8b"
 
+# Remove [stt] settings to set to auto
+[stt]
+language = "it"
+
 [tts]
 base_url = "http://127.0.0.1:8880/v1"
 voice = "if_sara"
