@@ -28,6 +28,9 @@ popshot-realtime = "popshot_realtime.cli:main"
 popshot-listen-realtime = "popshot_realtime.realtime_client:main"
 
 [dependency-groups]
+aec-linux = [
+    "meson==1.8.3",
+]
 dev = [
     "mypy>=1.19,<2",
     "pytest>=9,<10",

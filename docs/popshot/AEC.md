@@ -1,231 +1,268 @@
-# macOS full-duplex acoustic echo cancellation
+# Full-duplex client acoustic echo cancellation
 
-The Popshot interactive Realtime client uses Apple's VoiceProcessingIO through
-`AVAudioEngine` voice-processing mode on macOS 14+ Apple Silicon. Capture and
-playback share one native graph, so Apple's device-tuned acoustic echo canceller
-receives the audio actually rendered to the speakers. Microphone capture stays
-live during assistant playback, allowing server VAD to interrupt a response on
-real near-end speech.
+The Popshot Realtime client has two genuine client-side AEC implementations:
 
-This is client-side signal processing. It does not change Silero thresholds,
-disable `turn_detection.interrupt_response`, infer echo from transcripts, or
-mute the microphone as a substitute for AEC.
+- macOS 14+ Apple Silicon uses CoreAudio VoiceProcessingIO through
+  `AVAudioEngine`, unchanged from the original implementation.
+- Linux x86_64 uses WebRTC Audio Processing Module (APM) AEC3 through a small
+  versioned Popshot C bridge and sounddevice/PortAudio.
 
-## Backend decision
+Both paths keep microphone capture active during assistant playback, so real
+near-end speech can reach server VAD and interrupt a response. Neither path
+mutes or gates the microphone as AEC, changes VAD thresholds, disables
+`interrupt_response`, uses transcript heuristics, or subtracts queued PCM.
 
-`--aec-backend auto` is the default. It resolves to `coreaudio` only on macOS
-Apple Silicon and otherwise to `none`. On the supported platform it never
-silently downgrades: a missing native helper, denied microphone permission,
-unsupported default route, stale ABI, queue overflow, or route change is a
-fatal, actionable error.
+## Backend selection
 
-The v1 CoreAudio backend supports only the current macOS default input and
-output devices. Voice-processing I/O nodes use the system default route, so
-`--input-device` and `--output-device` are rejected with this backend. Select
-the desired defaults in **System Settings → Sound** before starting the client.
-Arbitrary sounddevice indices remain available with `--aec-backend none`.
+`--aec-backend auto` is the default and resolves as follows:
 
-WebRTC Audio Processing Module was not added for v1. Its render/capture frame
-and stream-delay contract belongs close to the hardware abstraction layer, and
-the project does not have a maintained, pinned macOS arm64/Python 3.11 binding
-that meets the offline dependency policy. Apple voice processing already
-provides device-tuned AEC, nonlinear echo handling, noise suppression, AGC, and
-double-talk behavior in the correct I/O graph.
+| Platform | Backend |
+| --- | --- |
+| macOS 14+ Apple Silicon | `coreaudio` |
+| Linux x86_64 | `webrtc` |
+| Other platforms | fatal unsupported-platform error |
 
-Primary references:
+`auto` never silently falls back to unprocessed sounddevice capture. A missing
+or stale Linux helper reports `make aec-linux-build`; a missing or stale macOS
+helper reports `make aec-build`. `--aec-backend none` remains the explicit
+sounddevice fallback on every supported client platform.
 
-- [Apple: What's new in voice processing](https://developer.apple.com/videos/play/wwdc2023/10235/)
-- [Apple: Advances in AVAudioEngine](https://developer.apple.com/videos/play/wwdc2019/510/)
-- [Apple: AVAudioIONode](https://developer.apple.com/documentation/avfaudio/avaudioionode)
-- [WebRTC AudioProcessing API contract](https://webrtc.googlesource.com/src/+/refs/heads/main/api/audio/audio_processing.h)
+The CoreAudio backend continues to use the current macOS default input/output
+pair and rejects numeric device indices. The Linux WebRTC and `none` backends
+honor `--input-device` and `--output-device`. Discover current indices instead
+of scripting a number that can change:
 
-## Audio path
+```bash
+uv run --package popshot-realtime --no-sync popshot-listen-realtime \
+  --aec-backend webrtc --list-audio-devices
+```
+
+## Linux implementation choice
+
+The Linux helper pins freedesktop `webrtc-audio-processing` 2.1, which packages
+WebRTC M131 APM/AEC3, and its pinned Abseil 20240722.0 dependency. It does not
+use Ubuntu's installed `libwebrtc-audio-processing1` 0.3.1, an older pre-AEC3
+ABI, or an abandoned Python binding.
+
+The explicit preparation target downloads three archives into ignored
+`.build/aec-downloads/` and verifies their SHA-256 digests before extraction:
+
+- `webrtc-audio-processing-2.1.tar.xz`:
+  `ae9302824b2038d394f10213cab05312c564a038434269f11dbf68f511f9f9fe`
+- `abseil-cpp-20240722.0.tar.gz`:
+  `f50e5ac311a81382da7fa75b97310e4b9006474f9560ac46f54a9967f07d4ae3`
+- Meson WrapDB patch `abseil-cpp_20240722.0-3_patch.zip`:
+  `12dd8df1488a314c53e3751abd2750cf233b830651d168b6a9f15e7d0cf71f7b`
+
+Meson itself is locked at 1.8.3 in the build-only `aec-linux` dependency group.
+The helper statically contains APM and Abseil, and dynamically depends only on
+the normal C/C++ runtime libraries. No AEC dependency is added to the upstream
+distribution or to `make serve`.
+
+Primary sources:
+
+- [WebRTC APM documentation](https://webrtc.googlesource.com/src/+/refs/heads/main/modules/audio_processing/g3doc/audio_processing_module.md)
+- [WebRTC AudioProcessing API and timing contract](https://webrtc.googlesource.com/src/+/refs/heads/main/api/audio/audio_processing.h)
+- [freedesktop webrtc-audio-processing project](https://gitlab.freedesktop.org/pulseaudio/webrtc-audio-processing)
+- [freedesktop 2.1 source mirror](https://gstreamer.freedesktop.org/data/src/mirror/webrtc-audio-processing/)
+
+## Linux audio path and timing
 
 ```mermaid
 flowchart LR
-    server["Realtime output PCM16"] --> submit["Bounded playback ring"]
-    submit --> source["AVAudioSourceNode"]
-    source --> vpio_out["VoiceProcessingIO output"]
-    vpio_out --> speakers["Default Mac speakers"]
-    speakers -. "acoustic echo" .-> microphone["Default Mac microphone"]
-    microphone --> vpio_in["VoiceProcessingIO AEC / NS / AGC"]
-    vpio_in --> sink["AVAudioSinkNode"]
-    sink --> capture["Bounded processed-capture ring"]
-    capture --> server_in["Realtime input PCM16"]
-    vpio_out -. "render reference" .-> vpio_in
-    human["Near-end human speech"] --> microphone
+    server["Realtime output PCM16"] --> queue["Bounded playback queue"]
+    queue --> callback["PortAudio output callback"]
+    callback --> speakers["Selected output device"]
+    callback -. "exact consumed PCM + DAC time" .-> worker["Bounded APM worker"]
+    speakers -. "acoustic echo" .-> microphone["Selected input device"]
+    human["Near-end speech"] --> microphone
+    microphone --> capture["PortAudio capture callback"]
+    capture -. "captured PCM + ADC time" .-> worker
+    worker --> processed["Bounded processed-capture queue"]
+    processed --> server_in["Realtime input PCM16"]
 ```
 
-The C ABI is versioned and loaded with `ctypes`. Real-time render and capture
-callbacks only copy preallocated float buffers; PCM conversion happens outside
-those callbacks, while AVAudioEngine supplies the rate-converted graph
-connections to the native device format. The external contract remains mono
-PCM16 at 16 kHz by default, with 24 kHz also accepted. Playback underruns render
-silence. Capture and playback queues are bounded; overflow is fatal rather than
-silently dropping user audio or truncating TTS. `clear_playback()` invalidates
-the active playback generation so cancelled response audio cannot be rendered.
+When capture and render rates match, sounddevice opens one `RawStream` with the
+selected device pair, giving render-before-capture ordering and one PortAudio
+clock. If host APIs or rates differ, it uses bounded input/output streams and
+the same timestamped processing queue.
 
-Native artifacts are built into ignored `.build/popshot-aec/`. Normal startup
-does not compile code, download a model, install a dependency, or contact the
-network. No WebRTC library or AEC model is installed or redistributed.
+The output callback first copies queued TTS into PortAudio's output buffer and
+fills any underrun with silence. Only then does it enqueue a copy as the APM
+reverse stream. Audio merely queued by the WebSocket consumer is never used as
+the echo reference. The capture callback continuously enqueues microphone PCM,
+including during playback. Both callbacks do bounded copies and non-blocking
+queue operations; APM DSP, float conversion, diagnostics, and larger allocation
+work run on a dedicated worker.
 
-## Install, build, and diagnose
+The worker frames arbitrary callback sizes into the exact 10 ms blocks WebRTC
+requires: 160 samples at 16 kHz or 240 at 24 kHz. The external stream remains
+mono PCM16 and accepts the existing independent 16/24 kHz send/receive modes;
+APM's float interface performs its required internal rate conversion.
 
-The dependency sync is an explicit developer action:
+For each capture frame the worker calls `set_stream_delay_ms()`. It implements
+WebRTC's documented formula using `inputBufferAdcTime`,
+`outputBufferDacTime`, `currentTime`, and the monotonic time spent waiting for
+the worker. Values are bounded to APM's supported 0–500 ms range. Diagnostics
+separate device and worker delay.
+
+`clear_playback()` clears only audio not yet consumed by PortAudio and advances
+a playback epoch. Already-consumed audio remains a valid reverse reference
+because it can still emerge from the speaker after output-device latency. The
+next callback contributes silence or new-epoch audio, so cancelled queued TTS
+cannot play or enter the reference timeline.
+
+## Prepare, build, and verify on Linux
+
+The current Linux Mint host already has the required C++ compiler, Ninja, and
+pkg-config; no apt package or global audio configuration is required. The
+targets do not use sudo, create virtual devices, or change PipeWire/PulseAudio.
 
 ```bash
 make client-sync
-make aec-build
+make aec-linux-sync
+make aec-linux-prepare
+make aec-linux-build
 ```
 
-The native build uses installed Apple clang and the system AVFAudio,
-AVFoundation, CoreAudio, AudioToolbox, and Foundation frameworks. To validate
-the helper ABI, offline native tests, devices, microphone permission, and graph
-without connecting to the Realtime server:
+Normal startup never runs these targets, compiles code, downloads a source or
+model, or accesses the network. Sources and outputs stay below ignored
+`.build/`; the runtime helper is:
 
-```bash
-uv run --package popshot-realtime --no-sync \
-  popshot-listen-realtime --aec-doctor
+```text
+.build/popshot-webrtc-aec/libpopshot_webrtc_aec.so
 ```
 
-The doctor briefly opens the default duplex graph, renders a silent playback
-probe, exercises processed capture, and prints JSON including
-device names and UIDs, graph formats, I/O buffer frames, presentation latency,
-voice-processing/AGC state, queue depths, underruns, overflows, and route-change
-counters. On macOS the voice-processing aggregate device can stop the graph once
-while it settles; the bridge performs one same-route startup restart and reports
-it as `graph_restarts`. Any later configuration or route change is fatal. The
-doctor does not record or save audio. List the native route separately:
-
-```bash
-uv run --package popshot-realtime --no-sync \
-  popshot-listen-realtime --list-audio-devices
-```
-
-For the sounddevice fallback and its numeric device indices:
-
-```bash
-uv run --package popshot-realtime --no-sync \
-  popshot-listen-realtime --aec-backend none --list-audio-devices
-```
-
-Start the full-duplex client against the local endpoint:
-
-```bash
-uv run --package popshot-realtime --no-sync popshot-listen-realtime \
-  --host 127.0.0.1 --port 8000 --aec-backend auto
-```
-
-The compatibility entry point has the same arguments:
-
-```bash
-uv run --package popshot-realtime --no-sync python \
-  scripts/listen_and_play_realtime.py --host 127.0.0.1 --port 8000
-```
-
-Use `--aec-stats-interval 5` for compact periodic queue and error counters; omit
-it during normal interactive use. Queue limits default to 2 seconds of capture
-and 30 seconds of playback and can be changed with `--max-capture-buffer-ms`
-and `--max-playback-buffer-ms`. The AEC doctor retains the full device and graph
-diagnostic report.
-
-### Barge-in sensitivity
-
-The client sends a Silero speech-confidence threshold of `0.6` by default. To
-require greater confidence before ordinary speech or barge-in is accepted, try:
-
-```bash
-uv run --package popshot-realtime --no-sync popshot-listen-realtime \
-  --host 127.0.0.1 --port 8000 --vad-threshold 0.70
-```
-
-`--vad-threshold` must be greater than 0 and less than 1. Higher values are less
-sensitive, but this is a model probability rather than a microphone volume or
-dB gate, and it affects every user turn—not only speech during TTS. Keep
-`interrupt_response=true`; use the threshold only for sensitivity tuning after
-AEC is working. Start at `0.70` and repeat both the quiet-playback and human
-double-talk acceptance trials before increasing it further.
-
-## Explicit fallback
-
-If the route is unsupported, select the old microphone gate explicitly:
-
-```bash
-uv run --package popshot-realtime --no-sync popshot-listen-realtime \
-  --host 127.0.0.1 --port 8000 \
-  --aec-backend none --block-mic-during-playback
-```
-
-This prevents speaker feedback by withholding processed capture while audio is
-queued or within the playback guard interval. It intentionally cannot support
-human barge-in during TTS. When combined with CoreAudio AEC, the same gate is
-applied after native processing so VoiceProcessingIO stays active and adapted.
-
-## Failure and troubleshooting
-
-- **Helper missing or ABI stale:** run `make aec-build`; startup never builds it
-  automatically.
-- **Microphone denied:** enable microphone access for the terminal or Codex host
-  in **System Settings → Privacy & Security → Microphone**, then restart it.
-- **Explicit device index rejected:** choose the input/output defaults in macOS
-  Sound settings, or use `--aec-backend none`.
-- **No default input/output or graph format failure:** choose a duplex-capable
-  default pair. Aggregate devices, multi-output routes, and arbitrary split
-  routes are not supported in v1.
-- **Bluetooth or route change:** stop the client, choose the final default route,
-  and restart. A route change during a session is fatal by design.
-- **Capture/playback overflow:** inspect periodic queue statistics and correct a
-  stalled network/event loop before increasing the corresponding bounded limit.
-- **Echo remains at extreme volume:** confirm the doctor reports voice processing
-  enabled and not bypassed, repeat with the built-in default microphone/speakers,
-  and record the device UIDs and intended volume in the acceptance report. Do
-  not compensate by changing server VAD or disabling interruption.
-
-## Automated verification
+Run deterministic unit and native verification:
 
 ```bash
 make verify
-make aec-verify
-make step3-verify
+make aec-linux-unit-test
+make aec-linux-native-test
+make aec-linux-verify
+uv lock --check
+git diff --check
 ```
 
-The deterministic Python fixtures include speech-like far-end playback,
-40/80/120 ms multipath echo, time-varying gain, soft clipping, and independent
-near-end double-talk. They validate framing and queue behavior, continuous
-capture during playback, the optional post-AEC gate, cancellation epochs, and
-an acceptance scorer that requires at least 20 dB echo reduction while retaining
-near-end speech. The native self-test opens no device and covers its ABI, ring,
-generation clear, arbitrary buffer sizes, PCM conversion, and underrun silence.
+The unit tests cover platform resolution, dependency errors, 10 ms framing,
+render/capture ordering, delay updates, cancellation epochs, bounded overflow,
+continuous capture, explicit device selection, and idempotent failure cleanup.
+The native tests invoke the compiled AEC3 rather than mocked DSP. They cover
+16 and 24 kHz, 40/80/120 ms multipath echo, time-varying gain, moderate soft
+clipping, and near-end double-talk. The existing quality scorer compensates
+only for APM's measured fixed algorithmic latency; it requires at least 20 dB
+echo reduction on echo-only fixtures and checks near-end correlation/level in
+double-talk fixtures.
 
-Apple's DSP is hardware-coupled and is therefore evaluated with the live
-procedure, not with a fake offline claim about its acoustic effectiveness.
+These deterministic fixtures validate integration and regression behavior,
+not real-room acoustic performance. Physical acceptance is required for each
+intended microphone, speaker, placement, and playback volume.
 
-## Live acceptance procedure
+## AEC doctor
 
-Use the default Mac microphone and speakers. Do not start, replace, or rebuild
-Ollama or Kokoro; this procedure talks only to the already-running local stack.
+The doctor loads and self-tests the helper, opens the selected duplex graph,
+renders a short silent probe, exercises capture, and prints JSON without
+connecting to the Realtime server:
 
-1. Run `make aec-build` and `--aec-doctor`. Record macOS version, device names
-   and UIDs, native rates, latencies, I/O buffer frames, and all voice-processing
-   state.
-2. At normal speaker volume, complete three spoken turns. Stay silent through
-   every assistant response. Require zero playback-caused `speech_started`
-   events, cancellations, or user transcriptions, then remain silent for 60
-   seconds and require no self-triggered feedback turn.
-3. Run five double-talk trials. In each trial, wait for at least one second of
-   active TTS, then say a unique passphrase. Require server speech detection and
-   active-response cancellation every time, a recognizable human passphrase in
-   each transcription, and no assistant-only transcription.
-4. Repeat steps 2 and 3 at the highest intended operating volume.
-5. Run the explicit fallback command above. Confirm that playback echo is
-   blocked and that the documented inability to barge in remains unchanged.
+```bash
+uv run --package popshot-realtime --no-sync popshot-listen-realtime \
+  --aec-backend webrtc \
+  --chunk-size 160 \
+  --input-device 7 --output-device 20 \
+  --aec-doctor
+```
 
-Acceptance fails on silent audio loss, a playback-only transcription or
-cancellation, any failed human barge-in trial, unbounded queue growth, an
-unsupported topology accepted silently, automatic backend downgrade, any
-startup download, service mutation, or change to global server interruption
-semantics.
+Device indices above are examples only. Omit them to use the current defaults,
+or replace them with values from `--list-audio-devices`. The report includes:
 
-The client stores no microphone, playback, or residual audio. Console output
-contains transcripts and optional counters/device metadata; treat transcripts
-and device UIDs as sensitive diagnostic data.
+- selected device names, indices, and sounddevice identifiers;
+- native input/output and 16/24 kHz processing rates;
+- input/output device latency, current APM stream delay, and worker delay;
+- enabled/bypassed state and processed render/capture/delay-update counts;
+- playback, capture, and processing queue depths;
+- underrun and fatal overflow counters;
+- APM delay estimate, ERL, ERLE, divergent-filter fraction, and residual echo
+  likelihood when APM exposes them.
+
+Use `--aec-stats-interval 5` in a live session for the compact subset. Queries
+and logging happen outside audio callbacks.
+
+The macOS doctor and build remain unchanged:
+
+```bash
+make aec-build
+uv run --package popshot-realtime --no-sync \
+  popshot-listen-realtime --aec-backend coreaudio --aec-doctor
+```
+
+## Run the Linux client
+
+After listing devices and running the doctor, use defaults:
+
+```bash
+uv run --package popshot-realtime --no-sync python \
+  scripts/listen_and_play_realtime.py \
+  --host 127.0.0.1 \
+  --port 8000 \
+  --aec-backend webrtc \
+  --chunk-size 160 \
+  --max-playback-buffer-ms 60000
+```
+
+Or select the current indices explicitly:
+
+```bash
+uv run --package popshot-realtime --no-sync python \
+  scripts/listen_and_play_realtime.py \
+  --host 127.0.0.1 \
+  --port 8000 \
+  --aec-backend webrtc \
+  --chunk-size 160 \
+  --input-device INPUT_INDEX \
+  --output-device OUTPUT_INDEX \
+  --max-playback-buffer-ms 60000
+```
+
+## Explicit non-AEC fallback
+
+The existing microphone-gated fallback is still available:
+
+```bash
+uv run --package popshot-realtime --no-sync python \
+  scripts/listen_and_play_realtime.py \
+  --host 127.0.0.1 --port 8000 \
+  --aec-backend none --block-mic-during-playback \
+  --max-playback-buffer-ms 60000
+```
+
+This intentionally prevents barge-in while playback and its guard interval are
+active. The client still drains capture; it withholds it only after the backend
+boundary. Do not use this command to evaluate AEC.
+
+## Known limitations and live acceptance
+
+- The repository-local WebRTC helper currently supports Linux x86_64 only.
+- AEC quality depends on physical devices, volume, room response, PortAudio
+  latency reporting, and stable clocks. The synthetic result is not an
+  acoustic-performance claim.
+- A device or host-API route change requires restarting the client.
+- Capture/reference queue overflow is fatal; it is never hidden by dropping
+  samples. Playback underrun is rendered and referenced as silence.
+- WebRTC statistics are optional and can remain null until APM has enough
+  signal or aggregation time.
+
+For physical acceptance, keep the backend services already running and use the
+real client command above:
+
+1. Stay silent through multiple complete assistant responses. Require zero
+   playback-caused `speech_started` events, cancellations, and user
+   transcriptions.
+2. Perform five trials in which you speak a unique phrase after at least one
+   second of active TTS. Require speech detection and response cancellation in
+   all five, with recognizable near-end transcription.
+3. Remain silent for 60 seconds at the highest intended playback volume.
+   Require no feedback loop or self-triggered turn.
+4. Run the explicit `none --block-mic-during-playback` command and confirm the
+   documented fallback still blocks playback-period microphone forwarding.
+
+Repeat the first three checks for every intended input/output pair and volume.

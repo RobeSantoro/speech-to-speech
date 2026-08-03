@@ -1037,6 +1037,15 @@ wheels = [
 ]
 
 [[package]]
+name = "meson"
+version = "1.8.3"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/9f/6d/4a56b546aa2bbaadba90a017afc5ba43c7fa61831db64f20a953747ea145/meson-1.8.3.tar.gz", hash = "sha256:f118aa910fc0a137cc2dd0122232dbf82153d9a12fb5b0f5bb64896f6a157abf", size = 2335924, upload-time = "2025-07-30T21:46:15.165Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/4b/bf/1a2f345a6e8908cd0b17c2f0a3c4f41667f724def84276ff1ce87d003594/meson-1.8.3-py3-none-any.whl", hash = "sha256:ef02b806ce0c5b6becd5bb5dc9fa67662320b29b337e7ace73e4354500590233", size = 1014616, upload-time = "2025-07-30T21:46:11.983Z" },
+]
+
+[[package]]
 name = "miniaudio"
 version = "1.61"
 source = { registry = "https://pypi.org/simple" }
@@ -1718,6 +1727,9 @@ upstream = [
 ]
 
 [package.dev-dependencies]
+aec-linux = [
+    { name = "meson", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
+]
 dev = [
     { name = "mypy", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
     { name = "pytest", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
@@ -1739,6 +1751,7 @@ requires-dist = [
 provides-extras = ["upstream", "client"]
 
 [package.metadata.requires-dev]
+aec-linux = [{ name = "meson", specifier = "==1.8.3" }]
 dev = [
     { name = "mypy", specifier = ">=1.19,<2" },
     { name = "pytest", specifier = ">=9,<10" },

@@ -8,6 +8,8 @@ from popshot_realtime.audio.base import (
     AudioBackendTopologyError,
     AudioDiagnostics,
     AudioDuplexBackend,
+    AudioStreamTiming,
+    SoundDeviceDuplexProcessor,
     create_audio_backend,
     resolve_aec_backend,
 )
@@ -22,6 +24,8 @@ __all__ = [
     "AudioBackendTopologyError",
     "AudioDiagnostics",
     "AudioDuplexBackend",
+    "AudioStreamTiming",
+    "SoundDeviceDuplexProcessor",
     "create_audio_backend",
     "resolve_aec_backend",
 ]

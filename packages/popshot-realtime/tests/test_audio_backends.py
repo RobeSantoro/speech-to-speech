@@ -16,9 +16,9 @@ from popshot_realtime.audio.coreaudio import _NativeLibrary
 from popshot_realtime.audio.sounddevice_backend import SoundDeviceBackend
 
 
-def test_auto_selects_coreaudio_only_for_apple_silicon() -> None:
+def test_auto_selects_platform_aec_backend() -> None:
     assert resolve_aec_backend("auto", system="Darwin", machine="arm64") == "coreaudio"
-    assert resolve_aec_backend("auto", system="Linux", machine="x86_64") == "none"
+    assert resolve_aec_backend("auto", system="Linux", machine="x86_64") == "webrtc"
 
 
 def test_explicit_coreaudio_rejects_unsupported_platform() -> None:

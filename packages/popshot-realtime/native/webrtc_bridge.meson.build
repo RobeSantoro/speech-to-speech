@@ -1,0 +1,23 @@
+project(
+  'popshot-webrtc-aec',
+  'cpp',
+  version: '1',
+  meson_version: '>=1.3',
+  default_options: ['buildtype=release', 'cpp_std=c++17'],
+)
+
+webrtc_apm = dependency(
+  'webrtc-audio-processing-2',
+  fallback: ['webrtc-audio-processing', 'audio_processing_dep'],
+  default_options: ['default_library=static', 'inline-sse=true'],
+)
+
+shared_library(
+  'popshot_webrtc_aec',
+  'popshot_webrtc_aec.cc',
+  dependencies: webrtc_apm,
+  # Keep the bridge strict while tolerating unused-parameter warnings emitted
+  # by WebRTC's public inline headers under GCC.
+  cpp_args: ['-Wall', '-Wextra', '-Werror', '-Wno-error=unused-parameter'],
+  install: false,
+)

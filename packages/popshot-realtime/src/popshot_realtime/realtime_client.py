@@ -128,9 +128,11 @@ def render_audio_stats(diagnostics: AudioDiagnostics) -> str:
     playback_s = queued_seconds(diagnostics.playback_queued_frames, diagnostics.playback_rate)
     return (
         f"AUDIO_STATS: capture={capture_s:.2f}s playback={playback_s:.2f}s "
+        f"processing={diagnostics.processing_queued_frames}f delay={diagnostics.stream_delay_ms:.0f}ms "
         f"overflows={diagnostics.capture_overflows}/{diagnostics.playback_overflows} "
         f"underruns={diagnostics.playback_underruns} restarts={diagnostics.graph_restarts} "
-        f"route_changes={diagnostics.route_changes}"
+        f"route_changes={diagnostics.route_changes} aec_frames="
+        f"{diagnostics.aec_render_frames}/{diagnostics.aec_capture_frames}"
     )
 
 
@@ -386,9 +388,12 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--aec-backend",
-        choices=("auto", "coreaudio", "none"),
+        choices=("auto", "coreaudio", "webrtc", "none"),
         default=defaults.aec_backend,
-        help="auto uses CoreAudio voice processing on Apple Silicon and never silently downgrades",
+        help=(
+            "auto uses CoreAudio voice processing on Apple Silicon or WebRTC APM on Linux x86_64; "
+            "it never silently downgrades"
+        ),
     )
     parser.add_argument("--aec-doctor", action="store_true", help="probe the selected AEC graph without networking")
     parser.add_argument("--list-audio-devices", action="store_true", help="list devices for the selected backend")
@@ -413,19 +418,27 @@ def _arguments(namespace: argparse.Namespace) -> ListenAndPlayRealtimeArguments:
 
 def run_aec_doctor(args: ListenAndPlayRealtimeArguments) -> int:
     resolved = resolve_aec_backend(args.aec_backend)  # type: ignore[arg-type]
-    if resolved != "coreaudio":
-        raise AudioBackendError("AEC doctor requires --aec-backend coreaudio on macOS Apple Silicon")
+    if resolved not in {"coreaudio", "webrtc"}:
+        raise AudioBackendError("AEC doctor requires an AEC backend; select --aec-backend coreaudio or webrtc")
+    if resolved == "webrtc":
+        from popshot_realtime.audio.webrtc import verify_native_library
+
+        verify_native_library()
     audio = create_audio_backend(resolved, audio_backend_config(args))
     try:
         audio.start()
-        probe_frames = args.recv_rate * 3 // 2
+        probe_frames = args.recv_rate * 3 // 2 if resolved == "coreaudio" else args.recv_rate // 2
         audio.submit_playback(b"\0\0" * probe_frames)
-        time.sleep(0.75)
+        time.sleep(0.75 if resolved == "coreaudio" else 0.25)
         probe_diagnostics = audio.diagnostics()
         if not probe_diagnostics.running:
-            raise AudioBackendError("CoreAudio graph stopped during its VoiceProcessingIO startup transition")
+            if resolved == "coreaudio":
+                raise AudioBackendError("CoreAudio graph stopped during its VoiceProcessingIO startup transition")
+            raise AudioBackendError("WebRTC duplex graph stopped during its startup transition")
         if probe_diagnostics.playback_queued_frames >= probe_frames:
-            raise AudioBackendError("CoreAudio graph started but did not consume the silent playback probe")
+            if resolved == "coreaudio":
+                raise AudioBackendError("CoreAudio graph started but did not consume the silent playback probe")
+            raise AudioBackendError("WebRTC duplex graph started but did not consume the silent playback probe")
         audio.clear_playback()
         time.sleep(0.05)
         # Exercise capture so a fatal route/configuration event is surfaced
@@ -433,7 +446,15 @@ def run_aec_doctor(args: ListenAndPlayRealtimeArguments) -> int:
         audio.read_capture(0.05)
         diagnostics = audio.diagnostics()
         if not diagnostics.voice_processing_enabled or diagnostics.voice_processing_bypassed:
-            raise AudioBackendError("CoreAudio graph started without active voice processing")
+            if resolved == "coreaudio":
+                raise AudioBackendError("CoreAudio graph started without active voice processing")
+            raise AudioBackendError("WebRTC graph started without active voice processing")
+        if resolved == "webrtc" and (
+            diagnostics.aec_render_frames == 0
+            or diagnostics.aec_capture_frames == 0
+            or diagnostics.aec_delay_updates == 0
+        ):
+            raise AudioBackendError("WebRTC APM graph did not process render, capture, and stream-delay frames")
         print(json.dumps(diagnostics.to_dict(), indent=2, sort_keys=True))
     finally:
         audio.close()

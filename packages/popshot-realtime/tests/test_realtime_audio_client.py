@@ -111,7 +111,8 @@ def test_periodic_audio_stats_report_queue_duration_without_device_metadata() ->
     )
 
     assert render_audio_stats(diagnostics) == (
-        "AUDIO_STATS: capture=0.00s playback=5.31s overflows=0/0 underruns=5 restarts=0 route_changes=0"
+        "AUDIO_STATS: capture=0.00s playback=5.31s processing=0f delay=0ms "
+        "overflows=0/0 underruns=5 restarts=0 route_changes=0 aec_frames=0/0"
     )
 
 
