@@ -27,7 +27,7 @@ The fork boundary is documented in `OWNERSHIP.md`; divergences from upstream are
 Reproducibility has four independent layers:
 
 1. Source: `UPSTREAM.lock.toml` records both the annotated tag object and dereferenced commit.
-2. Python: Python 3.11, uv 0.9.16, direct constraints in both `pyproject.toml` files, and committed `uv.lock` resolve macOS arm64 and future Linux x86_64 markers.
+2. Python: Python 3.11, uv 0.9.16 through 0.10.x (with CI pinned to 0.9.16), direct constraints in both `pyproject.toml` files, and committed `uv.lock` resolve macOS arm64 and Linux x86_64 markers.
 3. Models: `models/models.lock.toml` uses full Git/Hugging Face revisions and service content/image digests. Human-readable names and tags are never considered identity.
 4. Protocol: checked-in JSON fixtures define the minimum OpenAI Realtime subset currently promised at `/v1/realtime`.
 
@@ -35,7 +35,7 @@ Normal startup must not download or upgrade anything. Model acquisition is an ex
 
 ## Developer entry points
 
-Prerequisites are Apple Silicon macOS, Python 3.11, uv 0.9.16, Ollama listening on loopback with the pinned `ministral-3:8b`, and the existing `kokoro` container listening on loopback port 8880.
+Shared prerequisites are Python 3.11, uv 0.9.16 through 0.10.x, Ollama listening on loopback with the pinned `ministral-3:8b`, and an existing pinned `kokoro` container listening on loopback port 8880. Apple Silicon uses `macos-local`; Linux x86_64 with NVIDIA CUDA uses `linux-local`. CI uses uv 0.9.16 as the canonical lock-validation version. Follow the platform bring-up guide before live serving.
 
 ```bash
 make lock-check      # prove pyproject inputs and uv.lock agree
@@ -81,13 +81,13 @@ Step 1 is complete when:
 - Ollama tags are mutable. The doctor compares the installed manifest digest, while requests still use the human-readable model tag expected by Ollama.
 - The contract fixtures cover the supported subset, not complete behavioral conformance with every OpenAI Realtime event or SDK release.
 - Upstream PyPI publishing is disabled in this fork. The full upstream regression workflow is manual until the runtime layer is intentionally installed; the foundation workflow is the automatic gate.
-- Linux/CUDA markers are resolved in the lock for future work, but no Linux runtime profile or CUDA inference acceptance is claimed at this stage.
+- Linux uses nano-parakeet against a separately pinned NVIDIA checkpoint and CUDA Kokoro image. Revalidate PyTorch/CUDA/GPU compatibility and both live service identities on every image or dependency upgrade.
 
 ## Explicit non-goals
 
 - No end-to-end server launch, model warm-up, latency benchmark, audio-quality tuning, or barge-in validation.
 - No Kokoro TTS handler implementation and no detailed macOS pipeline wiring.
-- No Linux/CUDA runtime bring-up.
+- No Linux CPU fallback or Linux acoustic echo-cancellation implementation.
 - No model download as part of `sync`, tests, imports, or service startup.
 - No Docker image pull/build/restart and no Ollama model pull/replacement.
 - No changes to Popshot client integration, authentication, deployment, or production networking.

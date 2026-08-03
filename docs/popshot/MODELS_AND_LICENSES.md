@@ -4,7 +4,7 @@ The machine-readable inventory is `models/models.lock.toml`. It is the source of
 
 ## Cache policy
 
-- Hugging Face snapshots use `POPSHOT_HF_HOME` (default `~/.cache/huggingface`). Parakeet is fetched by full revision with `snapshot_download`.
+- Hugging Face snapshots use `POPSHOT_HF_HOME` (default `~/.cache/huggingface`). Parakeet is fetched by full revision with `snapshot_download`; Linux fetches only the NVIDIA `.nemo` checkpoint required by nano-parakeet.
 - Torch Hub uses `POPSHOT_TORCH_HOME` (default `~/.cache/torch`). Silero is fetched only from its pinned Git commit.
 - NLTK tokenizer/tagger data uses `POPSHOT_NLTK_DATA` and is acquired only through `models-fetch nltk`; both archives have exact SHA-256 pins in the model lock and are verified before extraction. Pipeline import and startup never download them.
 - Ollama owns its model store. This repository verifies the full manifest digest but does not duplicate or pull the model.
@@ -19,9 +19,11 @@ The machine-readable inventory is `models/models.lock.toml`. It is the source of
 | Hugging Face speech-to-speech | `v0.2.11` / locked commit | Apache-2.0; retain upstream notice and license. |
 | Silero VAD v5 | `v5.1.2` / locked Git commit | MIT; retain copyright and license on redistribution. |
 | NVIDIA Parakeet TDT 0.6B v3, MLX conversion | locked Hugging Face revision | CC BY 4.0; attribution is required. Preserve NVIDIA/original-model attribution and the conversion model card. |
+| NVIDIA Parakeet TDT 0.6B v3, original checkpoint | locked Hugging Face revision | CC BY 4.0; attribution is required. Used by nano-parakeet on Linux CUDA. |
 | NLTK `punkt_tab` and English perceptron-tagger data | locked archive SHA-256 values | Preserve each package's bundled README/license metadata; the English tagger declares MIT in the NLTK data index. |
 | Ministral 3 8B in Ollama | locked Ollama manifest digest | Apache-2.0 according to the current Mistral model card and bundled Ollama license. |
 | `docker-kokoro` server | locked source commit and local image ID | MIT according to `/opt/src/LICENSE.md` in the inspected image. |
+| `docker-kokoro` Linux CUDA image | locked registry/image digest and source commit | MIT according to the upstream repository metadata; retain the image's bundled notices before redistribution. |
 | Kokoro-82M model | managed inside the container | Apache-2.0 according to the model card and image notice. |
 | Container transitive software | current inspected image | Bundled notice lists BSD-3-Clause components and FFmpeg LGPL/GPL variants; review the built feature set before redistributing the image. |
 | Apple VoiceProcessingIO / AVFAudio | macOS 14+ system frameworks from the installed Apple SDK | System-provided client dependency; no Apple framework binary, AEC model, or DSP asset is redistributed by this repository. Review the applicable Apple SDK and macOS terms for distribution. |

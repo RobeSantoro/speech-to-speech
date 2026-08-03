@@ -19,6 +19,14 @@ _SHA256 = re.compile(r"^sha256:[0-9a-f]{64}$")
 _SHA256_HEX = re.compile(r"^[0-9a-f]{64}$")
 
 
+def _stt_model_key(config: AppConfig) -> str:
+    return "parakeet_mlx" if config.stt.backend == "mlx" else "parakeet_nvidia"
+
+
+def _kokoro_service_key(config: AppConfig) -> str:
+    return "kokoro" if config.platform == "macos-arm64" else "kokoro_linux_cuda"
+
+
 def load_model_lock(root: Path | None = None) -> dict[str, Any]:
     path = (root or repository_root()) / "models" / "models.lock.toml"
     with path.open("rb") as stream:
@@ -44,7 +52,7 @@ def validate_model_lock(
         errors.append("upstream.tag_object must be a full 40-character Git SHA")
 
     models = lock.get("models", {})
-    for name in ("silero_vad", "parakeet_mlx"):
+    for name in ("silero_vad", "parakeet_mlx", "parakeet_nvidia"):
         revision = models.get(name, {}).get("revision", "")
         if not _SHA40.fullmatch(revision):
             errors.append(f"models.{name}.revision must be a full 40-character revision")
@@ -58,12 +66,17 @@ def validate_model_lock(
             errors.append(f"runtime_data.nltk.{name}.url must use HTTPS")
 
     services = lock.get("services", {})
-    for name, field in (("ollama_ministral", "digest"), ("kokoro", "image_id")):
+    for name, field in (
+        ("ollama_ministral", "digest"),
+        ("kokoro", "image_id"),
+        ("kokoro_linux_cuda", "image_id"),
+    ):
         value = services.get(name, {}).get(field, "")
         if not _SHA256.fullmatch(value):
             errors.append(f"services.{name}.{field} must be a sha256 digest")
-    if not _SHA40.fullmatch(services.get("kokoro", {}).get("source_revision", "")):
-        errors.append("services.kokoro.source_revision must be a full 40-character Git SHA")
+    for name in ("kokoro", "kokoro_linux_cuda"):
+        if not _SHA40.fullmatch(services.get(name, {}).get("source_revision", "")):
+            errors.append(f"services.{name}.source_revision must be a full 40-character Git SHA")
 
     if upstream_lock is not None:
         authoritative = upstream_lock.get("upstream", {})
@@ -74,22 +87,23 @@ def validate_model_lock(
     if config is not None:
         if config.vad.revision != models.get("silero_vad", {}).get("revision"):
             errors.append("config VAD revision differs from models.lock.toml")
-        if config.stt.revision != models.get("parakeet_mlx", {}).get("revision"):
+        if config.stt.revision != models.get(_stt_model_key(config), {}).get("revision"):
             errors.append("config STT revision differs from models.lock.toml")
         if config.llm.expected_digest != services.get("ollama_ministral", {}).get("digest"):
             errors.append("config Ollama digest differs from models.lock.toml")
-        if config.tts.expected_image_id != services.get("kokoro", {}).get("image_id"):
+        if config.tts.expected_image_id != services.get(_kokoro_service_key(config), {}).get("image_id"):
             errors.append("config Kokoro image ID differs from models.lock.toml")
     return errors
 
 
 def model_plan(config: AppConfig, lock: dict[str, Any]) -> list[str]:
+    kokoro = lock["services"][_kokoro_service_key(config)]
     return [
         f"Silero VAD: {config.vad.repository}@{config.vad.revision} -> {Path(config.cache.torch_home).expanduser()}",
-        f"Parakeet MLX: {config.stt.repository}@{config.stt.revision} -> {Path(config.cache.huggingface_home).expanduser()}",
+        f"Parakeet {config.stt.backend}: {config.stt.repository}@{config.stt.revision} -> {Path(config.cache.huggingface_home).expanduser()}",
         f"NLTK data: punkt_tab + averaged_perceptron_tagger_eng -> {Path(config.cache.nltk_data).expanduser()}",
         f"Ollama: {config.llm.model} ({config.llm.expected_digest}) -> managed by Ollama",
-        f"Kokoro: {lock['services']['kokoro']['image']} ({config.tts.expected_image_id}) -> managed by Docker",
+        f"Kokoro: {kokoro['image']} ({config.tts.expected_image_id}) -> managed by Docker",
     ]
 
 
@@ -99,10 +113,14 @@ def fetch_model(component: str, config: AppConfig) -> Path:
     if component == "parakeet":
         from huggingface_hub import snapshot_download
 
+        allow_patterns = None
+        if config.stt.backend == "nano-parakeet":
+            allow_patterns = [f"{config.stt.repository.rsplit('/', 1)[-1]}.nemo"]
         path = snapshot_download(
             repo_id=config.stt.repository,
             revision=config.stt.revision,
             cache_dir=str(Path(config.cache.huggingface_home).expanduser()),
+            allow_patterns=allow_patterns,
         )
         return Path(path)
     if component == "silero":

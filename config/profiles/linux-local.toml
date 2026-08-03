@@ -1,0 +1,22 @@
+profile = "linux-local"
+platform = "linux-x86_64"
+
+# This profile records the already-running local services. It does not create,
+# replace, pull, or restart either Ollama or the Kokoro container.
+[llm]
+base_url = "http://127.0.0.1:11434/v1"
+model = "ministral-3:8b"
+
+[stt]
+backend = "nano-parakeet"
+device = "cuda"
+repository = "nvidia/parakeet-tdt-0.6b-v3"
+revision = "7c35754d166cca382ad1e53e68b01e7c575f3a1d"
+language = "it"
+
+[tts]
+base_url = "http://127.0.0.1:8880/v1"
+voice = "if_sara"
+speed = 1.1
+container_name = "kokoro"
+expected_image_id = "sha256:0e5ceb557b1217346b0a15ae5066034ddd9ee0fe48cd000628b0eaeebe5c65a6"

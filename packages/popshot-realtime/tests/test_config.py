@@ -12,11 +12,26 @@ def test_macos_profile_loads_expected_local_stack() -> None:
 
     assert config.server.websocket_path == "/v1/realtime"
     assert config.vad.provider == "silero-vad"
+    assert config.platform == "macos-arm64"
+    assert config.stt.backend == "mlx"
+    assert config.stt.device == "mps"
     assert config.stt.repository == "mlx-community/parakeet-tdt-0.6b-v3"
     assert config.llm.model == "ministral-3:8b"
     assert config.tts.provider == "kokoro-http"
     assert config.tts.voice == "if_sara"
     assert config.tts.speed == 1.1
+
+
+def test_linux_profile_loads_cuda_stack_without_changing_macos_defaults() -> None:
+    config = load_config("linux-local", environ={}, root=ROOT)
+
+    assert config.platform == "linux-x86_64"
+    assert config.stt.backend == "nano-parakeet"
+    assert config.stt.device == "cuda"
+    assert config.stt.repository == "nvidia/parakeet-tdt-0.6b-v3"
+    assert config.stt.revision == "7c35754d166cca382ad1e53e68b01e7c575f3a1d"
+    assert config.llm.model == "ministral-3:8b"
+    assert config.tts.expected_image_id == ("sha256:0e5ceb557b1217346b0a15ae5066034ddd9ee0fe48cd000628b0eaeebe5c65a6")
 
 
 def test_environment_overrides_are_allowlisted_and_typed() -> None:

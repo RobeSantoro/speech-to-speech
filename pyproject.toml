@@ -31,6 +31,7 @@ dependencies = [
     "openai==2.28.0",
     "pillow>=10.0.0",
     "pydantic>=2.0",
+    "requests>=2.32.0,<3",
     "rich>=13.0",
     "scipy>=1.10.0",
     "sounddevice==0.5.3; platform_system == 'Darwin'",
@@ -109,7 +110,7 @@ asyncio_mode = "auto"
 
 [tool.uv]
 package = true
-required-version = "==0.9.16"
+required-version = ">=0.9.16,<0.11"
 prerelease = "if-necessary-or-explicit"
 environments = [
     "sys_platform == 'darwin' and platform_machine == 'arm64'",

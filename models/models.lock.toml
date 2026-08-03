@@ -1,5 +1,5 @@
 schema_version = 1
-inventory_date = "2026-07-31"
+inventory_date = "2026-08-03"
 
 [upstream]
 name = "huggingface/speech-to-speech"
@@ -28,6 +28,15 @@ license = "CC-BY-4.0"
 cache_environment_variable = "HF_HOME"
 source = "https://huggingface.co/mlx-community/parakeet-tdt-0.6b-v3"
 original_source = "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3"
+
+[models.parakeet_nvidia]
+name = "Parakeet TDT 0.6B v3 (NVIDIA checkpoint)"
+kind = "huggingface-model"
+repository = "nvidia/parakeet-tdt-0.6b-v3"
+revision = "7c35754d166cca382ad1e53e68b01e7c575f3a1d"
+license = "CC-BY-4.0"
+cache_environment_variable = "HF_HOME"
+source = "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3"
 
 [runtime_data.nltk.punkt_tab]
 package = "punkt_tab"
@@ -66,4 +75,19 @@ model = "hexgrad/Kokoro-82M"
 model_license = "Apache-2.0"
 model_source = "https://huggingface.co/hexgrad/Kokoro-82M"
 redistribution_note = "The local image has no registry RepoDigest; verify its image ID and bundled LICENSE.md before redistribution."
+usage_counts_opt_out = true
+
+[services.kokoro_linux_cuda]
+name = "Kokoro-82M Docker service (Linux CUDA)"
+kind = "registry-docker-image"
+image = "hwdsl2/kokoro-server:cuda"
+image_id = "sha256:0e5ceb557b1217346b0a15ae5066034ddd9ee0fe48cd000628b0eaeebe5c65a6"
+repo_digest = "hwdsl2/kokoro-server@sha256:0e5ceb557b1217346b0a15ae5066034ddd9ee0fe48cd000628b0eaeebe5c65a6"
+repository = "https://github.com/hwdsl2/docker-kokoro"
+source_revision = "632cf460d452cfed7b83fd3f040732acebd87e62"
+server_license = "MIT"
+model = "hexgrad/Kokoro-82M"
+model_license = "Apache-2.0"
+model_source = "https://huggingface.co/hexgrad/Kokoro-82M"
+redistribution_note = "Registry digest and local image ID are identical for this single-platform Linux amd64 image; retain bundled notices before redistribution."
 usage_counts_opt_out = true

@@ -35,7 +35,8 @@ class VADConfig(StrictModel):
 
 class STTConfig(StrictModel):
     provider: Literal["parakeet-tdt"]
-    backend: Literal["mlx"]
+    backend: Literal["mlx", "nano-parakeet"]
+    device: Literal["mps", "cuda", "cpu"]
     repository: str
     revision: str
     language: str | None = None
@@ -87,7 +88,7 @@ class PipelineConfig(StrictModel):
 class AppConfig(StrictModel):
     schema_version: Literal[1]
     profile: str
-    platform: Literal["macos-arm64"]
+    platform: Literal["macos-arm64", "linux-x86_64"]
     server: ServerConfig
     vad: VADConfig
     stt: STTConfig
@@ -99,6 +100,13 @@ class AppConfig(StrictModel):
 
     @model_validator(mode="after")
     def validate_local_boundary(self) -> AppConfig:
+        expected_stt = {
+            "macos-arm64": ("mlx", "mps"),
+            "linux-x86_64": ("nano-parakeet", "cuda"),
+        }[self.platform]
+        if (self.stt.backend, self.stt.device) != expected_stt:
+            expected_backend, expected_device = expected_stt
+            raise ValueError(f"{self.platform} requires STT backend {expected_backend!r} on device {expected_device!r}")
         if not self.security.allow_non_loopback_bind and self.server.host not in _LOOPBACK_HOSTS:
             raise ValueError("server.host must be loopback unless allow_non_loopback_bind is explicitly enabled")
         if not self.security.allow_remote_backends:

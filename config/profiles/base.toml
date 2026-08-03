@@ -20,6 +20,7 @@ min_speech_ms = 384
 [stt]
 provider = "parakeet-tdt"
 backend = "mlx"
+device = "mps"
 repository = "mlx-community/parakeet-tdt-0.6b-v3"
 revision = "ed2b7e8c15f9aaa0b5772e2efb986255eaef7e15"
 

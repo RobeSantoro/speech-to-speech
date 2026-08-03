@@ -1,13 +1,16 @@
 from pathlib import Path
 
+import pytest
+
 from popshot_realtime.config import load_config
 from popshot_realtime.provenance import load_model_lock, load_upstream_lock, validate_model_lock
 
 ROOT = Path(__file__).resolve().parents[3]
 
 
-def test_model_lock_uses_immutable_identifiers_and_matches_profile() -> None:
-    config = load_config(environ={}, root=ROOT)
+@pytest.mark.parametrize("profile", ["macos-local", "linux-local"])
+def test_model_lock_uses_immutable_identifiers_and_matches_profile(profile: str) -> None:
+    config = load_config(profile, environ={}, root=ROOT)
     lock = load_model_lock(ROOT)
     upstream_lock = load_upstream_lock(ROOT)
 

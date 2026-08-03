@@ -35,7 +35,7 @@ def _parser() -> argparse.ArgumentParser:
     subparsers.add_parser("contract-check", help="validate checked-in OpenAI Realtime event fixtures")
     subparsers.add_parser("foundation-check", help="validate configuration, provenance, contracts, and upstream HEAD")
     subparsers.add_parser("runtime-args", help="show the resolved upstream arguments; requires cached models")
-    subparsers.add_parser("serve", help="start the pinned macOS realtime pipeline; never downloads models")
+    subparsers.add_parser("serve", help="start the pinned local realtime pipeline; never downloads models")
     smoke = subparsers.add_parser("smoke", help="exercise a running server through VAD, STT, LLM, and TTS")
     smoke.add_argument("--prompt", default="Hello, introduce yourself briefly.")
     smoke.add_argument("--timeout", type=float, default=180)

@@ -3,8 +3,6 @@ from __future__ import annotations
 import asyncio
 import base64
 from collections import deque
-from threading import Event
-from time import sleep
 from types import SimpleNamespace
 from typing import Any
 
@@ -232,9 +230,15 @@ async def wait_forever() -> None:
     await asyncio.Event().wait()
 
 
-async def test_backend_failure_cancels_tasks_and_closes_exactly_once() -> None:
+async def run_thread_inline(function: Any, *args: Any) -> Any:
+    await asyncio.sleep(0)
+    return function(*args)
+
+
+async def test_backend_failure_cancels_tasks_and_closes_exactly_once(monkeypatch: pytest.MonkeyPatch) -> None:
     backend = FailingCaptureBackend()
     connection = FakeRealtimeConnection()
+    monkeypatch.setattr(asyncio, "to_thread", run_thread_inline)
 
     with pytest.raises(AudioBackendOverflowError, match="capture overflow"):
         await listen_and_play_realtime(
@@ -268,22 +272,19 @@ async def test_startup_failure_closes_backend_exactly_once() -> None:
 class CaptureDuringPlaybackBackend(FakeBackend):
     def __init__(self) -> None:
         super().__init__()
-        self.playback_started = Event()
         self.capture_sent = False
 
     def read_capture(self, timeout: float = 0.1) -> bytes | None:
         self.read_calls += 1
-        if not self.playback_started.wait(timeout):
+        if not self.active:
             return None
         if self.capture_sent:
-            sleep(timeout)
             return None
         self.capture_sent = True
         return b"near-end residual"
 
     def submit_playback(self, audio: bytes) -> None:
         super().submit_playback(audio)
-        self.playback_started.set()
 
 
 def playback_events() -> list[Any]:
@@ -293,9 +294,12 @@ def playback_events() -> list[Any]:
     ]
 
 
-async def test_mocked_realtime_sends_processed_capture_while_tts_plays() -> None:
+async def test_mocked_realtime_sends_processed_capture_while_tts_plays(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     backend = CaptureDuringPlaybackBackend()
     connection = FakeRealtimeConnection(playback_events())
+    monkeypatch.setattr(asyncio, "to_thread", run_thread_inline)
 
     await listen_and_play_realtime(
         ListenAndPlayRealtimeArguments(aec_backend="none"),
@@ -310,9 +314,12 @@ async def test_mocked_realtime_sends_processed_capture_while_tts_plays() -> None
     assert backend.close_calls == 1
 
 
-async def test_mocked_realtime_legacy_gate_withholds_capture_during_tts() -> None:
+async def test_mocked_realtime_legacy_gate_withholds_capture_during_tts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     backend = CaptureDuringPlaybackBackend()
     connection = FakeRealtimeConnection(playback_events())
+    monkeypatch.setattr(asyncio, "to_thread", run_thread_inline)
 
     async def stop_shortly() -> None:
         await asyncio.sleep(0.05)

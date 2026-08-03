@@ -60,7 +60,7 @@ The smoke command asks the existing Kokoro service to synthesize a short user pr
 - Server shutdown is graceful and does not restart, replace, or mutate Ollama or Docker.
 - No file under `/Users/robesantoro/POP/popshot-app` is changed.
 
-The Popshot-owned macOS interactive client now adds CoreAudio acoustic echo cancellation without beginning `popshot-app` integration. Build, diagnostics, fallback behavior, and the required live speakerphone acceptance procedure are documented in [macOS full-duplex AEC](AEC.md). UI behavior, production authentication/TLS, deployment, Linux/CUDA, load testing, and product telemetry remain later work.
+The Popshot-owned macOS interactive client now adds CoreAudio acoustic echo cancellation without beginning `popshot-app` integration. Build, diagnostics, fallback behavior, and the required live speakerphone acceptance procedure are documented in [macOS full-duplex AEC](AEC.md). The separate server-side Linux/CUDA profile is documented in [Linux x86_64/CUDA bring-up](LINUX_BRINGUP.md); Linux AEC, UI behavior, production authentication/TLS, deployment, load testing, and product telemetry remain later work.
 
 ## Verified checkpoint
 

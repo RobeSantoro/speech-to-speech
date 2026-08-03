@@ -1,5 +1,10 @@
 UV := uv
+HOST_SYSTEM := $(shell uname -s)
+ifeq ($(HOST_SYSTEM),Linux)
+PROFILE ?= linux-local
+else
 PROFILE ?= macos-local
+endif
 UV_CACHE_DIR ?= .uv-cache
 POPSHOT_NLTK_DATA ?= $(HOME)/.cache/popshot-realtime/nltk_data
 NLTK_DATA ?= $(POPSHOT_NLTK_DATA)
