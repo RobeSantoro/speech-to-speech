@@ -65,8 +65,38 @@ uv run --package popshot-realtime --no-sync popshot-listen-realtime \
 ```
 
 On the current totem, the Samson Go Mic is input device `7` and the default
-speaker route is output device `20`. Verify that duplex graph without
-connecting to the Realtime server:
+speaker route is output device `20`.
+
+The Samson ALSA card has the stable card identifier `Mic`. Its original host
+capture setting was `12/36` (`-2 dB`), corresponding to a PipeWire default
+source volume of `0.41`. The current totem setting raises the hardware capture
+gain by 8 dB to `20/36` (`+6 dB`):
+
+```bash
+amixer -c Mic cset numid=7 20,20
+amixer -c Mic get Mic
+wpctl get-volume @DEFAULT_AUDIO_SOURCE@
+```
+
+The expected tuned readings are `Capture 20 [56%] [6.00dB]` and PipeWire
+volume approximately `0.54`. This changes host audio state, not repository
+configuration. To restore the exact pre-tuning host values, first confirm from
+`wpctl status` that the default source is still the Samson, then run:
+
+```bash
+amixer -c Mic cset numid=7 12,12
+wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 0.41
+amixer -c Mic get Mic
+wpctl get-volume @DEFAULT_AUDIO_SOURCE@
+```
+
+The expected restored readings are `Capture 12 [33%] [-2.00dB]` and PipeWire
+volume `0.41`. ALSA card numbers and PortAudio device indices may change, but
+the Samson card identifier `Mic` is used here so the mixer command does not
+depend on ALSA card number `3`.
+
+After setting the intended gain, verify the duplex graph without connecting to
+the Realtime server:
 
 ```bash
 uv run --package popshot-realtime --no-sync popshot-listen-realtime \
