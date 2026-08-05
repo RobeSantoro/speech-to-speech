@@ -78,16 +78,20 @@ redistribution_note = "The local image has no registry RepoDigest; verify its im
 usage_counts_opt_out = true
 
 [services.kokoro_linux_cuda]
-name = "Kokoro-82M Docker service (Linux CUDA)"
-kind = "registry-docker-image"
-image = "hwdsl2/kokoro-server:cuda"
-image_id = "sha256:0e5ceb557b1217346b0a15ae5066034ddd9ee0fe48cd000628b0eaeebe5c65a6"
-repo_digest = "hwdsl2/kokoro-server@sha256:0e5ceb557b1217346b0a15ae5066034ddd9ee0fe48cd000628b0eaeebe5c65a6"
+name = "Kokoro-compatible German Martin Docker service (Linux CUDA)"
+kind = "local-docker-image"
+image = "kokoro-server:german"
+image_id = "sha256:d23457b6d84115b53f8f632fd65b77f6ffe2e4074f6ef7c977d46b5ffa9aff26"
 repository = "https://github.com/hwdsl2/docker-kokoro"
-source_revision = "632cf460d452cfed7b83fd3f040732acebd87e62"
+source_revision = "a4ed455ab62d5680c70c55767f884c53e4853029"
 server_license = "MIT"
 model = "hexgrad/Kokoro-82M"
+model_revision = "f3ff3571791e39611d31c381e3a41a3af07b4987"
 model_license = "Apache-2.0"
 model_source = "https://huggingface.co/hexgrad/Kokoro-82M"
-redistribution_note = "Registry digest and local image ID are identical for this single-platform Linux amd64 image; retain bundled notices before redistribution."
+german_model = "kikiri-tts/kikiri-german-martin"
+german_model_revision = "1e9dcd16ed48fda0a7a1f62e5e37130a5fdf10d9"
+german_model_license = "Apache-2.0"
+german_model_source = "https://huggingface.co/kikiri-tts/kikiri-german-martin"
+redistribution_note = "This locally built image adds the German Martin model integration. Verify its image ID and bundled notices before redistribution."
 usage_counts_opt_out = true

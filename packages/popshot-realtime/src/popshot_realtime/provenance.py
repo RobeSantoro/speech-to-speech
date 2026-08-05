@@ -77,6 +77,9 @@ def validate_model_lock(
     for name in ("kokoro", "kokoro_linux_cuda"):
         if not _SHA40.fullmatch(services.get(name, {}).get("source_revision", "")):
             errors.append(f"services.{name}.source_revision must be a full 40-character Git SHA")
+    german_model_revision = services.get("kokoro_linux_cuda", {}).get("german_model_revision", "")
+    if not _SHA40.fullmatch(german_model_revision):
+        errors.append("services.kokoro_linux_cuda.german_model_revision must be a full 40-character revision")
 
     if upstream_lock is not None:
         authoritative = upstream_lock.get("upstream", {})

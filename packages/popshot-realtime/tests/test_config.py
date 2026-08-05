@@ -31,7 +31,8 @@ def test_linux_profile_loads_cuda_stack_without_changing_macos_defaults() -> Non
     assert config.stt.repository == "nvidia/parakeet-tdt-0.6b-v3"
     assert config.stt.revision == "7c35754d166cca382ad1e53e68b01e7c575f3a1d"
     assert config.llm.model == "ministral-3:8b"
-    assert config.tts.expected_image_id == ("sha256:0e5ceb557b1217346b0a15ae5066034ddd9ee0fe48cd000628b0eaeebe5c65a6")
+    assert config.tts.voice == "if_sara"
+    assert config.tts.expected_image_id == ("sha256:d23457b6d84115b53f8f632fd65b77f6ffe2e4074f6ef7c977d46b5ffa9aff26")
 
 
 def test_environment_overrides_are_allowlisted_and_typed() -> None:
