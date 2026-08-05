@@ -1,5 +1,5 @@
 schema_version = 1
-inventory_date = "2026-08-03"
+inventory_date = "2026-08-05"
 
 [upstream]
 name = "huggingface/speech-to-speech"
@@ -64,17 +64,17 @@ source = "https://ollama.com/library/ministral-3"
 upstream_source = "https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16"
 
 [services.kokoro]
-name = "Kokoro-82M Docker service"
+name = "Kokoro-compatible German Docker service (macOS ARM64 CPU)"
 kind = "local-docker-image"
-image = "popshot/kokoro-server:arm64-cpu"
-image_id = "sha256:944de1307fc61cd9599b254a8bc12366ec925a2acf9b722809751c51abb0a1cd"
+image = "popshot/kokoro-server:arm64-cpu-german"
+image_id = "sha256:97e7f3b6ead26f7f467f79273f03ac5f0a69616426e8940e244982652b19b594"
 repository = "https://github.com/hwdsl2/docker-kokoro"
 source_revision = "632cf460d452cfed7b83fd3f040732acebd87e62"
 server_license = "MIT"
 model = "hexgrad/Kokoro-82M"
 model_license = "Apache-2.0"
 model_source = "https://huggingface.co/hexgrad/Kokoro-82M"
-redistribution_note = "The local image has no registry RepoDigest; verify its image ID and bundled LICENSE.md before redistribution."
+redistribution_note = "This locally built macOS ARM64 CPU image adds German voice support and has no registry RepoDigest; verify its image ID and bundled notices before redistribution."
 usage_counts_opt_out = true
 
 [services.kokoro_linux_cuda]

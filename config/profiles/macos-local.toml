@@ -16,3 +16,4 @@ base_url = "http://127.0.0.1:8880/v1"
 voice = "if_sara"
 speed = 1.1
 container_name = "kokoro"
+expected_image_id = "sha256:97e7f3b6ead26f7f467f79273f03ac5f0a69616426e8940e244982652b19b594"

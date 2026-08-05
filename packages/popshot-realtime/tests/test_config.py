@@ -20,6 +20,7 @@ def test_macos_profile_loads_expected_local_stack() -> None:
     assert config.tts.provider == "kokoro-http"
     assert config.tts.voice == "if_sara"
     assert config.tts.speed == 1.1
+    assert config.tts.expected_image_id == ("sha256:97e7f3b6ead26f7f467f79273f03ac5f0a69616426e8940e244982652b19b594")
 
 
 def test_linux_profile_loads_cuda_stack_without_changing_macos_defaults() -> None:
