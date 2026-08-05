@@ -51,6 +51,24 @@ def test_linux_runtime_arguments_select_nano_parakeet_cuda() -> None:
     assert "/cache/nvidia-snapshot" not in rendered
 
 
+def test_onnx_runtime_arguments_reuse_the_kokoro_http_handler() -> None:
+    config = load_config("macos-local-onnx", environ={})
+    args = runtime_argv(
+        config,
+        RuntimeArtifacts(
+            parakeet_snapshot=Path("/cache/parakeet-snapshot"),
+            parakeet_model_path=Path("/runtime/models/parakeet"),
+            silero_repository=Path("/cache/silero-repository"),
+        ),
+    )
+    rendered = " ".join(args)
+
+    assert "--tts kokoro" in rendered
+    assert "--kokoro_base_url http://127.0.0.1:8881/v1" in rendered
+    assert "--kokoro_response_format pcm" in rendered
+    assert "--kokoro_stream_format audio" in rendered
+
+
 def test_runtime_host_validation_is_profile_specific() -> None:
     macos = load_config("macos-local", environ={})
     linux = load_config("linux-local", environ={})

@@ -40,8 +40,6 @@ voice = "af_heart"
 response_format = "pcm"
 stream_format = "audio"
 speed = 1.0
-container_name = "kokoro"
-expected_image_id = "sha256:944de1307fc61cd9599b254a8bc12366ec925a2acf9b722809751c51abb0a1cd"
 
 [cache]
 huggingface_home = "~/.cache/huggingface"

@@ -1,6 +1,6 @@
 # Configuration and secrets
 
-`config/profiles/base.toml` contains the complete schema. `config/profiles/macos-local.toml` and `config/profiles/linux-local.toml` contain platform-specific local overrides. Merge precedence is:
+`config/profiles/base.toml` contains shared settings. `config/profiles/macos-local.toml` and `config/profiles/linux-local.toml` select the existing Docker-backed service; `config/profiles/macos-local-onnx.toml` selects the separately managed local ONNX service. Merge precedence is:
 
 ```text
 base.toml < selected profile < allowlisted environment variables
@@ -23,3 +23,10 @@ The direct CLI default is `macos-local`; select another profile with `--profile`
 The repository does not automatically load dotenv files. Copy `.env.example` to ignored `.env.local`, populate it, and source it explicitly, or use the operating-system secret manager. Never put real keys in TOML, command arguments, logs, fixtures, or GitHub Actions YAML. `popshot-realtime config` renders Pydantic secret fields redacted.
 
 Loopback is a security invariant for this stage. Binding externally or selecting remote backends requires a visibly named override and does not itself add authentication or TLS.
+
+TTS provider metadata is discriminated: Docker profiles require container name
+and image ID, while the ONNX profile requires the exact local model repository,
+revision, absolute root, graph and SHA-256, execution provider, 24 kHz rate, and
+512-token context identity. Selection is always a named profile; doctor does not
+autodetect or substitute one deployment for another. See [optional local Kokoro
+ONNX TTS](KOKORO_ONNX.md).

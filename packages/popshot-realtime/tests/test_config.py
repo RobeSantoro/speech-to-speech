@@ -36,6 +36,20 @@ def test_linux_profile_loads_cuda_stack_without_changing_macos_defaults() -> Non
     assert config.tts.expected_image_id == ("sha256:d23457b6d84115b53f8f632fd65b77f6ffe2e4074f6ef7c977d46b5ffa9aff26")
 
 
+def test_macos_onnx_profile_selects_explicit_local_graph_without_docker_metadata() -> None:
+    config = load_config("macos-local-onnx", environ={}, root=ROOT)
+
+    assert config.platform == "macos-arm64"
+    assert config.stt.language == "en"
+    assert config.tts.provider == "kokoro-onnx-http"
+    assert config.tts.base_url == "http://127.0.0.1:8881/v1"
+    assert config.tts.voice == "af_heart"
+    assert config.tts.model_root == "/Users/robesantoro/POP/Kokoro-82M-v1.0-ONNX"
+    assert config.tts.graph == "model.onnx"
+    assert config.tts.execution_provider == "cpu"
+    assert "container_name" not in config.tts.model_fields_set
+
+
 def test_environment_overrides_are_allowlisted_and_typed() -> None:
     config = load_config(
         environ={"POPSHOT_PORT": "9000", "POPSHOT_KOKORO_VOICE": "am_michael"},

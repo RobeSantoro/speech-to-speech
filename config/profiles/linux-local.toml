@@ -15,6 +15,7 @@ revision = "7c35754d166cca382ad1e53e68b01e7c575f3a1d"
 language = "it"
 
 [tts]
+provider = "kokoro-http"
 base_url = "http://127.0.0.1:8880/v1"
 voice = "if_sara"
 speed = 1.1

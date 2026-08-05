@@ -17,7 +17,7 @@ from popshot_realtime.provenance import (
 )
 from popshot_realtime.realtime_contract import validate_contract_fixtures
 from popshot_realtime.runtime import resolve_runtime_artifacts, runtime_argv, serve
-from popshot_realtime.services import check_kokoro_http, check_kokoro_image, check_ollama
+from popshot_realtime.services import check_ollama, tts_checks
 from popshot_realtime.smoke import run_realtime_smoke
 
 
@@ -28,7 +28,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
     subparsers.add_parser("config", help="print the merged, redacted configuration")
-    subparsers.add_parser("doctor", help="verify local Ollama, Kokoro HTTP, and Kokoro container identity")
+    subparsers.add_parser("doctor", help="verify local Ollama and the selected Kokoro HTTP deployment")
     subparsers.add_parser("models-plan", help="show immutable model/service inputs without downloading")
     fetch = subparsers.add_parser("models-fetch", help="explicitly fetch one pinned model into its cache")
     fetch.add_argument("component", choices=("silero", "parakeet", "nltk"))
@@ -75,7 +75,7 @@ def main(argv: list[str] | None = None) -> int:
         print(redacted_json(config))
         return 0
     if args.command == "doctor":
-        results = [check_ollama(config), check_kokoro_http(config), check_kokoro_image(config)]
+        results = [check_ollama(config), *tts_checks(config)]
         for result in results:
             print(f"{'OK' if result.ok else 'FAIL'} {result.component}: {result.detail}")
         return 0 if all(result.ok for result in results) else 1

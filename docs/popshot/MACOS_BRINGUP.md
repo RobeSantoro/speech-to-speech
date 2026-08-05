@@ -7,7 +7,7 @@ ws://127.0.0.1:8000/v1/realtime
   → Silero VAD v5 (pinned Torch Hub commit)
   → Parakeet TDT 0.6B v3 (pinned local MLX snapshot)
   → Ministral 3 8B (local Ollama Chat Completions)
-  → Kokoro-82M (existing loopback Docker HTTP service)
+  → Kokoro-82M (selected loopback Docker or local ONNX HTTP service)
 ```
 
 ## One-time preparation
@@ -40,9 +40,14 @@ make smoke
 
 The smoke command asks the existing Kokoro service to synthesize a short user prompt, sends that PCM through `/v1/realtime`, and requires VAD speech boundaries, a non-empty Parakeet transcription, an Ollama response, streamed Kokoro assistant audio, and a completed response. Pass `--output /path/to/output.pcm` directly to the CLI if a raw 24 kHz PCM16 artifact is useful for listening; generated audio remains ignored by Git.
 
+The commands above retain the Docker-backed `macos-local` default. To select
+the separately started ONNX service, use `PROFILE=macos-local-onnx` for doctor,
+runtime-args, serve, and smoke. Preparation, identity checks, benchmarks, and
+shutdown ownership are documented in [optional local Kokoro ONNX TTS](KOKORO_ONNX.md).
+
 ## Runtime behavior
 
-- `serve` validates Ollama model digest, Kokoro HTTP model availability, Docker image ID, and the Kokoro usage-count opt-out before loading inference models.
+- `serve` validates the Ollama digest and Kokoro HTTP availability, then validates either Docker image/privacy identity or the selected ONNX model/graph/provider identity before loading inference models.
 - The pinned Parakeet Hugging Face snapshot is exposed through `~/.cache/popshot-realtime/models/parakeet`, a managed symlink that gives MLX Audio the architecture name absent from this conversion's `config.json`; model files are never copied or edited.
 - `HF_HUB_OFFLINE=1` is set for runtime. The Silero repository must already exist under the configured Torch Hub cache.
 - NLTK data acquisition is explicit; imports and startup never call `nltk.download`. NLTK and TorchInductor caches live under `~/.cache/popshot-realtime`, not the source tree.
@@ -54,10 +59,12 @@ The smoke command asks the existing Kokoro service to synthesize a short user pr
 
 - `make step2-verify` passes.
 - The Step 2 suite includes the upstream OpenAI SDK/WebSocket, Realtime service/router, Chat Completions, and session-lifecycle regressions with the explicit pinned NLTK cache.
-- `make doctor` verifies exact live service identities and privacy opt-out.
+- `make doctor` verifies exact live service identities and, for Docker profiles,
+  the privacy opt-out.
 - `make serve` reaches a ready `/v1/realtime` endpoint with no network model fetch.
 - `make smoke` completes one synthetic spoken turn through all four stages and receives non-empty assistant audio.
-- Server shutdown is graceful and does not restart, replace, or mutate Ollama or Docker.
+- Server shutdown is graceful and does not restart, replace, or mutate Ollama or
+  the selected Kokoro deployment.
 - No file under `/Users/robesantoro/POP/popshot-app` is changed.
 
 The Popshot-owned macOS interactive client now adds CoreAudio acoustic echo cancellation without beginning `popshot-app` integration. Build, diagnostics, fallback behavior, and the required live speakerphone acceptance procedure are documented in [macOS full-duplex AEC](AEC.md). The separate server-side Linux/CUDA profile is documented in [Linux x86_64/CUDA bring-up](LINUX_BRINGUP.md); Linux AEC, UI behavior, production authentication/TLS, deployment, load testing, and product telemetry remain later work.

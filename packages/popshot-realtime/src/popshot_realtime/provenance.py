@@ -52,7 +52,7 @@ def validate_model_lock(
         errors.append("upstream.tag_object must be a full 40-character Git SHA")
 
     models = lock.get("models", {})
-    for name in ("silero_vad", "parakeet_mlx", "parakeet_nvidia"):
+    for name in ("silero_vad", "parakeet_mlx", "parakeet_nvidia", "kokoro_onnx"):
         revision = models.get(name, {}).get("revision", "")
         if not _SHA40.fullmatch(revision):
             errors.append(f"models.{name}.revision must be a full 40-character revision")
@@ -81,6 +81,14 @@ def validate_model_lock(
     if not _SHA40.fullmatch(german_model_revision):
         errors.append("services.kokoro_linux_cuda.german_model_revision must be a full 40-character revision")
 
+    kokoro_onnx = models.get("kokoro_onnx", {})
+    for graph, digest in kokoro_onnx.get("graphs", {}).items():
+        if not _SHA256_HEX.fullmatch(digest):
+            errors.append(f"models.kokoro_onnx.graphs.{graph} must be a sha256 digest")
+    for asset, digest in kokoro_onnx.get("assets", {}).items():
+        if not _SHA256_HEX.fullmatch(digest):
+            errors.append(f"models.kokoro_onnx.assets.{asset} must be a sha256 digest")
+
     if upstream_lock is not None:
         authoritative = upstream_lock.get("upstream", {})
         for field in ("name", "repository", "release_tag", "tag_object", "commit"):
@@ -94,20 +102,37 @@ def validate_model_lock(
             errors.append("config STT revision differs from models.lock.toml")
         if config.llm.expected_digest != services.get("ollama_ministral", {}).get("digest"):
             errors.append("config Ollama digest differs from models.lock.toml")
-        if config.tts.expected_image_id != services.get(_kokoro_service_key(config), {}).get("image_id"):
-            errors.append("config Kokoro image ID differs from models.lock.toml")
+        if config.tts.provider == "kokoro-http":
+            if config.tts.expected_image_id != services.get(_kokoro_service_key(config), {}).get("image_id"):
+                errors.append("config Kokoro image ID differs from models.lock.toml")
+        else:
+            if config.tts.model_repository != kokoro_onnx.get("repository"):
+                errors.append("config Kokoro ONNX repository differs from models.lock.toml")
+            if config.tts.model_revision != kokoro_onnx.get("revision"):
+                errors.append("config Kokoro ONNX revision differs from models.lock.toml")
+            graph_digest = kokoro_onnx.get("graphs", {}).get(config.tts.graph)
+            if config.tts.expected_graph_sha256 != graph_digest:
+                errors.append("config Kokoro ONNX graph digest differs from models.lock.toml")
     return errors
 
 
 def model_plan(config: AppConfig, lock: dict[str, Any]) -> list[str]:
-    kokoro = lock["services"][_kokoro_service_key(config)]
-    return [
+    plan = [
         f"Silero VAD: {config.vad.repository}@{config.vad.revision} -> {Path(config.cache.torch_home).expanduser()}",
         f"Parakeet {config.stt.backend}: {config.stt.repository}@{config.stt.revision} -> {Path(config.cache.huggingface_home).expanduser()}",
         f"NLTK data: punkt_tab + averaged_perceptron_tagger_eng -> {Path(config.cache.nltk_data).expanduser()}",
         f"Ollama: {config.llm.model} ({config.llm.expected_digest}) -> managed by Ollama",
-        f"Kokoro: {kokoro['image']} ({config.tts.expected_image_id}) -> managed by Docker",
     ]
+    if config.tts.provider == "kokoro-http":
+        kokoro = lock["services"][_kokoro_service_key(config)]
+        plan.append(f"Kokoro: {kokoro['image']} ({config.tts.expected_image_id}) -> managed by Docker")
+    else:
+        plan.append(
+            f"Kokoro ONNX: {config.tts.model_repository}@{config.tts.model_revision} "
+            f"{config.tts.graph} ({config.tts.expected_graph_sha256}) -> "
+            f"{Path(config.tts.model_root).expanduser()} (externally managed; never fetched at startup)"
+        )
+    return plan
 
 
 def fetch_model(component: str, config: AppConfig) -> Path:

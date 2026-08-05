@@ -1,7 +1,7 @@
 > [!IMPORTANT]
 > This checkout is the controlled upstream foundation for **Popshot Realtime**. The selected local stack is
-> **Silero VAD v5 → Parakeet TDT (MLX on Apple Silicon, nano-parakeet on Linux CUDA) → Ministral 3 8B through local Ollama → Kokoro-82M through the existing Docker service**.
-> The pinned macOS stack serves an OpenAI Realtime-compatible WebSocket at `ws://127.0.0.1:8000/v1/realtime` and passes a full spoken-turn smoke test. Linux x86_64/CUDA uses an additive local profile with separately pinned Parakeet and Kokoro identities. The Popshot-owned macOS client adds Apple VoiceProcessingIO acoustic echo cancellation for speakerphone-style barge-in. No `popshot-app` integration has started.
+> **Silero VAD v5 → Parakeet TDT (MLX on Apple Silicon, nano-parakeet on Linux CUDA) → Ministral 3 8B through local Ollama → selectable Kokoro-82M HTTP TTS (existing Docker service or optional local ONNX Runtime service)**.
+> The pinned macOS stack serves an OpenAI Realtime-compatible WebSocket at `ws://127.0.0.1:8000/v1/realtime`; `macos-local` preserves Docker while `macos-local-onnx` explicitly selects the offline loopback ONNX service. Linux x86_64/CUDA keeps its separately pinned Docker profile. See [optional local Kokoro ONNX TTS](docs/popshot/KOKORO_ONNX.md).
 >
 > Start with [`docs/popshot/FOUNDATION.md`](docs/popshot/FOUNDATION.md), then choose [`docs/popshot/MACOS_BRINGUP.md`](docs/popshot/MACOS_BRINGUP.md) or [`docs/popshot/LINUX_BRINGUP.md`](docs/popshot/LINUX_BRINGUP.md). The macOS AEC path is documented in [`docs/popshot/AEC.md`](docs/popshot/AEC.md). Use `make serve` and `make smoke` to repeat the live pipeline check.
 

@@ -52,17 +52,41 @@ class LLMConfig(StrictModel):
     temperature: float = Field(ge=0, le=2)
 
 
-class TTSConfig(StrictModel):
-    provider: Literal["kokoro-http"]
+class TTSHTTPConfig(StrictModel):
     base_url: str
     model: Literal["kokoro"]
     voice: str
     response_format: Literal["pcm", "wav"]
     stream_format: Literal["audio", "sse"]
     speed: float = Field(ge=0.25, le=4)
-    container_name: str
-    expected_image_id: str
     api_key: SecretStr | None = None
+
+
+class DockerKokoroTTSConfig(TTSHTTPConfig):
+    provider: Literal["kokoro-http"]
+    container_name: str
+    expected_image_id: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
+
+
+class OnnxKokoroTTSConfig(TTSHTTPConfig):
+    provider: Literal["kokoro-onnx-http"]
+    model_repository: Literal["onnx-community/Kokoro-82M-v1.0-ONNX"]
+    model_revision: str = Field(pattern=r"^[0-9a-f]{40}$")
+    model_root: str
+    graph: Literal[
+        "model.onnx",
+        "model_fp16.onnx",
+        "model_quantized.onnx",
+        "model_q8f16.onnx",
+        "model_uint8.onnx",
+        "model_uint8f16.onnx",
+        "model_q4.onnx",
+        "model_q4f16.onnx",
+    ]
+    expected_graph_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    execution_provider: Literal["cpu", "coreml"]
+    sample_rate: Literal[24000]
+    max_context_tokens: Literal[512]
 
 
 class CacheConfig(StrictModel):
@@ -93,7 +117,7 @@ class AppConfig(StrictModel):
     vad: VADConfig
     stt: STTConfig
     llm: LLMConfig
-    tts: TTSConfig
+    tts: DockerKokoroTTSConfig | OnnxKokoroTTSConfig = Field(discriminator="provider")
     cache: CacheConfig
     security: SecurityConfig
     runtime: PipelineConfig

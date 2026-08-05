@@ -4,6 +4,7 @@ import json
 import shutil
 import subprocess
 from dataclasses import dataclass
+from pathlib import Path
 
 import httpx
 
@@ -50,13 +51,66 @@ def check_kokoro_http(config: AppConfig, transport: httpx.BaseTransport | None =
             response.raise_for_status()
         model_ids = {item.get("id") for item in response.json().get("data", [])}
         if config.tts.model not in model_ids:
-            return CheckResult("kokoro-http", False, f"model {config.tts.model!r} not advertised: {sorted(model_ids)}")
-        return CheckResult("kokoro-http", True, f"{config.tts.model} is available")
+            return CheckResult(
+                config.tts.provider, False, f"model {config.tts.model!r} not advertised: {sorted(model_ids)}"
+            )
+        return CheckResult(config.tts.provider, True, f"{config.tts.model} is available")
     except (httpx.HTTPError, ValueError, KeyError) as exc:
-        return CheckResult("kokoro-http", False, str(exc))
+        return CheckResult(config.tts.provider, False, str(exc))
+
+
+def check_kokoro_onnx(config: AppConfig, transport: httpx.BaseTransport | None = None) -> CheckResult:
+    if config.tts.provider != "kokoro-onnx-http":
+        return CheckResult("kokoro-onnx", False, "profile does not select the ONNX service")
+    root_url = config.tts.base_url.rstrip("/")
+    if root_url.endswith("/v1"):
+        root_url = root_url[:-3]
+    key = config.tts.api_key.get_secret_value() if config.tts.api_key else None
+    try:
+        with httpx.Client(timeout=3, transport=transport, headers=_headers(key)) as client:
+            response = client.get(f"{root_url}/health")
+            response.raise_for_status()
+        model = response.json()["model"]
+        expected = {
+            "id": config.tts.model,
+            "repository": config.tts.model_repository,
+            "revision": config.tts.model_revision,
+            "model_root": str(Path(config.tts.model_root).expanduser().resolve()),
+            "graph": config.tts.graph,
+            "graph_sha256": config.tts.expected_graph_sha256,
+            "execution_provider": config.tts.execution_provider,
+            "sample_rate": config.tts.sample_rate,
+            "max_context_tokens": config.tts.max_context_tokens,
+        }
+        mismatches = [
+            f"{name}: expected {value!r}, got {model.get(name)!r}"
+            for name, value in expected.items()
+            if model.get(name) != value
+        ]
+        if config.tts.voice not in model.get("validated_voices", []):
+            mismatches.append(f"voice {config.tts.voice!r} is not advertised as validated")
+        active_providers = model.get("active_execution_providers", [])
+        expected_active_provider = (
+            "CPUExecutionProvider" if config.tts.execution_provider == "cpu" else "CoreMLExecutionProvider"
+        )
+        if expected_active_provider not in active_providers:
+            mismatches.append(f"active provider {expected_active_provider!r} is missing from {active_providers!r}")
+        if mismatches:
+            return CheckResult("kokoro-onnx", False, "; ".join(mismatches))
+        active = ", ".join(active_providers)
+        return CheckResult(
+            "kokoro-onnx",
+            True,
+            f"{config.tts.graph} matches {config.tts.expected_graph_sha256}; "
+            f"provider {config.tts.execution_provider} ({active})",
+        )
+    except (httpx.HTTPError, TypeError, ValueError, KeyError) as exc:
+        return CheckResult("kokoro-onnx", False, str(exc))
 
 
 def check_kokoro_image(config: AppConfig) -> CheckResult:
+    if config.tts.provider != "kokoro-http":
+        return CheckResult("kokoro-image", False, "profile does not select the Docker-backed service")
     if shutil.which("docker") is None:
         return CheckResult("kokoro-image", False, "docker CLI is not installed")
     completed = subprocess.run(
@@ -89,3 +143,10 @@ def check_kokoro_image(config: AppConfig) -> CheckResult:
     return CheckResult(
         "kokoro-image", True, f"container {config.tts.container_name} matches {actual}; usage counts disabled"
     )
+
+
+def tts_checks(config: AppConfig) -> list[CheckResult]:
+    common = check_kokoro_http(config)
+    if config.tts.provider == "kokoro-onnx-http":
+        return [common, check_kokoro_onnx(config)]
+    return [common, check_kokoro_image(config)]

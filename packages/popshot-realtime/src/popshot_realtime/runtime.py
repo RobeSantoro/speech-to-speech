@@ -13,7 +13,7 @@ from huggingface_hub import snapshot_download
 from huggingface_hub.errors import LocalEntryNotFoundError
 
 from popshot_realtime.config import AppConfig
-from popshot_realtime.services import CheckResult, check_kokoro_http, check_kokoro_image, check_ollama
+from popshot_realtime.services import CheckResult, check_ollama, tts_checks
 from popshot_realtime.system_prompt import CHAT_SYSTEM_PROMPT
 
 
@@ -179,7 +179,7 @@ def _pinned_nano_parakeet_download(config: AppConfig, artifacts: RuntimeArtifact
 
 
 def live_preflight(config: AppConfig) -> list[CheckResult]:
-    return [check_ollama(config), check_kokoro_http(config), check_kokoro_image(config)]
+    return [check_ollama(config), *tts_checks(config)]
 
 
 def serve(config: AppConfig) -> None:

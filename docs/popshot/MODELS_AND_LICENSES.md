@@ -9,6 +9,7 @@ The machine-readable inventory is `models/models.lock.toml`. It is the source of
 - NLTK tokenizer/tagger data uses `POPSHOT_NLTK_DATA` and is acquired only through `models-fetch nltk`; both archives have exact SHA-256 pins in the model lock and are verified before extraction. Pipeline import and startup never download them.
 - Ollama owns its model store. This repository verifies the full manifest digest but does not duplicate or pull the model.
 - Docker owns the Kokoro layers and `kokoro-data` volume. This repository verifies container name, image ID, HTTP model advertisement, and usage-count opt-out.
+- The optional ONNX service reads the separate `/Users/robesantoro/POP/Kokoro-82M-v1.0-ONNX` checkout in place. The lock records its Hugging Face revision, every graph digest, tokenizer/config digests, and every exposed English voice digest. No graph or voice is copied into either code repository.
 - No model, voice asset, generated audio, or cache is committed. Use `POPSHOT_OFFLINE=true` after explicit prefetch; Step 2 must fail fast if required artifacts are absent.
 - macOS acoustic echo cancellation uses Apple system frameworks. It downloads no AEC model, bundles no DSP weights, and produces no audio recording.
 
@@ -25,6 +26,7 @@ The machine-readable inventory is `models/models.lock.toml`. It is the source of
 | `docker-kokoro` server | locked source commit and local image ID | MIT according to `/opt/src/LICENSE.md` in the inspected image. |
 | Local `docker-kokoro` Linux CUDA image with German Martin support | locked image ID and source commit | MIT according to the upstream repository metadata; retain the image's bundled notices before redistribution. |
 | Kokoro-82M model | managed inside the container | Apache-2.0 according to the model card and image notice. |
+| Kokoro-82M v1.0 ONNX conversion | locked separate Hugging Face checkout and graph SHA-256 | Apache-2.0 according to the conversion model card; keep model artifacts outside the code repositories. |
 | Kikiri German Martin model and voicepack | managed inside the Linux CUDA container at a pinned Hugging Face revision | Apache-2.0 according to the model repository. |
 | Container transitive software | current inspected image | Bundled notice lists BSD-3-Clause components and FFmpeg LGPL/GPL variants; review the built feature set before redistributing the image. |
 | Apple VoiceProcessingIO / AVFAudio | macOS 14+ system frameworks from the installed Apple SDK | System-provided client dependency; no Apple framework binary, AEC model, or DSP asset is redistributed by this repository. Review the applicable Apple SDK and macOS terms for distribution. |

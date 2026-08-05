@@ -8,7 +8,7 @@ from popshot_realtime.provenance import load_model_lock, load_upstream_lock, val
 ROOT = Path(__file__).resolve().parents[3]
 
 
-@pytest.mark.parametrize("profile", ["macos-local", "linux-local"])
+@pytest.mark.parametrize("profile", ["macos-local", "linux-local", "macos-local-onnx"])
 def test_model_lock_uses_immutable_identifiers_and_matches_profile(profile: str) -> None:
     config = load_config(profile, environ={}, root=ROOT)
     lock = load_model_lock(ROOT)
@@ -18,6 +18,13 @@ def test_model_lock_uses_immutable_identifiers_and_matches_profile(profile: str)
     assert lock["runtime_data"]["nltk"]["punkt_tab"]["archive_sha256"] == (
         "e57f64187974277726a3417ca6f181ec5403676c717672eef6a748a7b20e0106"
     )
+
+
+def test_onnx_profile_graph_digest_is_locked() -> None:
+    config = load_config("macos-local-onnx", environ={}, root=ROOT)
+    lock = load_model_lock(ROOT)
+
+    assert lock["models"]["kokoro_onnx"]["graphs"][config.tts.graph] == config.tts.expected_graph_sha256
 
 
 def test_upstream_silero_patch_matches_inventory() -> None:

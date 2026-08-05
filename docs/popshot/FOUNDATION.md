@@ -7,7 +7,7 @@ This stage establishes a reproducible controlled fork for the future local realt
 ```text
 OpenAI Realtime WebSocket /v1/realtime
                   │
-Silero VAD v5 → Parakeet TDT/MLX → local Ollama/Ministral 3 8B → existing Kokoro-82M Docker API
+Silero VAD v5 → Parakeet TDT/MLX → local Ollama/Ministral 3 8B → selected Kokoro-82M HTTP API
 ```
 
 Step 1 deliberately stops before instantiating that chain. Step 2 is now implemented and documented separately in `docs/popshot/MACOS_BRINGUP.md`; this document remains the foundation decision record.
@@ -31,18 +31,18 @@ Reproducibility has four independent layers:
 3. Models: `models/models.lock.toml` uses full Git/Hugging Face revisions and service content/image digests. Human-readable names and tags are never considered identity.
 4. Protocol: checked-in JSON fixtures define the minimum OpenAI Realtime subset currently promised at `/v1/realtime`.
 
-Normal startup must not download or upgrade anything. Model acquisition is an explicit `models-fetch` operation. Ollama and Docker remain externally managed and are verified, not pulled or restarted, by this repository.
+Normal startup must not download or upgrade anything. Model acquisition is an explicit preparation operation. Ollama, Docker, and the optional ONNX service remain externally managed and are verified, not pulled, launched, or restarted, by this repository.
 
 ## Developer entry points
 
-Shared prerequisites are Python 3.11, uv 0.9.16 through 0.10.x, Ollama listening on loopback with the pinned `ministral-3:8b`, and an existing pinned `kokoro` container listening on loopback port 8880. Apple Silicon uses `macos-local`; Linux x86_64 with NVIDIA CUDA uses `linux-local`. CI uses uv 0.9.16 as the canonical lock-validation version. Follow the platform bring-up guide before live serving.
+Shared prerequisites are Python 3.11, uv 0.9.16 through 0.10.x, and Ollama listening on loopback with the pinned `ministral-3:8b`. Apple Silicon defaults to the existing pinned `kokoro` container on port 8880 with `macos-local`, or explicitly selects the separately managed ONNX service on port 8881 with `macos-local-onnx`. Linux x86_64 with NVIDIA CUDA uses `linux-local`. CI uses uv 0.9.16 as the canonical lock-validation version. Follow the platform bring-up guide before live serving.
 
 ```bash
 make lock-check      # prove pyproject inputs and uv.lock agree
 make sync            # install only foundation tooling and dev dependencies
 make verify          # lint, typecheck, unit tests, contract and provenance checks
 make models-plan     # print every cache target and immutable identity; no download
-make doctor          # live read-only checks against Ollama, Kokoro HTTP, and Docker
+make doctor          # live read-only checks against Ollama and the selected Kokoro deployment
 ```
 
 Explicit model acquisition, when desired:
