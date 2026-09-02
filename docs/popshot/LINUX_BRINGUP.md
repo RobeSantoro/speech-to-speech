@@ -123,6 +123,18 @@ uv run --package popshot-realtime --no-sync python \
   --max-playback-buffer-ms 60000
 ```
 
+`--vad-threshold` controls speech confidence per client. The separate
+server-side confirmation window defaults to 384 ms. For a deliberately more
+responsive kiosk barge-in, restart the server with a shorter window such as
+192 ms:
+
+```bash
+POPSHOT_VAD_MIN_SPEECH_MS=192 PROFILE=linux-local make serve
+```
+
+This also shortens confirmation for ordinary new turns, so validate at the
+intended microphone gain and ambient-noise level. The default remains 384 ms.
+
 If the speaker or headphones are connected to the Samson output jack, use
 `--output-device 7`. Lower VAD thresholds are more sensitive; test `0.50`,
 `0.45`, and then `0.40` at the intended visitor distance rather than lowering

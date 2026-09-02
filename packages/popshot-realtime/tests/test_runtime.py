@@ -24,6 +24,10 @@ def test_runtime_arguments_select_the_local_stack_without_secrets() -> None:
 
     assert "--stt parakeet-tdt" in rendered
     assert "--parakeet_tdt_model_name /runtime/models/parakeet" in rendered
+    assert "--thresh 0.6" in rendered
+    assert "--sample_rate 16000" in rendered
+    assert "--min_silence_ms 64" in rendered
+    assert "--min_speech_ms 384" in rendered
     assert "--llm_backend chat-completions" in rendered
     assert "ministral-3:8b" in rendered
     assert system_prompt == CHAT_SYSTEM_PROMPT
@@ -49,6 +53,20 @@ def test_linux_runtime_arguments_select_nano_parakeet_cuda() -> None:
     assert "--parakeet_tdt_model_name nvidia/parakeet-tdt-0.6b-v3" in rendered
     assert "--parakeet_tdt_device cuda" in rendered
     assert "/cache/nvidia-snapshot" not in rendered
+
+
+def test_runtime_arguments_accept_a_shorter_vad_confirmation_window() -> None:
+    config = load_config("linux-local", environ={"POPSHOT_VAD_MIN_SPEECH_MS": "192"})
+    args = runtime_argv(
+        config,
+        RuntimeArtifacts(
+            parakeet_snapshot=Path("/cache/nvidia-snapshot"),
+            parakeet_model_path=Path("/cache/nvidia-snapshot/parakeet-tdt-0.6b-v3.nemo"),
+            silero_repository=Path("/cache/silero-repository"),
+        ),
+    )
+
+    assert args[args.index("--min_speech_ms") + 1] == "192"
 
 
 def test_onnx_runtime_arguments_reuse_the_kokoro_http_handler() -> None:

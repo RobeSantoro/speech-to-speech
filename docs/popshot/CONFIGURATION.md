@@ -12,6 +12,7 @@ The direct CLI default is `macos-local`; select another profile with `--profile`
 |---|---|---|
 | `POPSHOT_PROFILE` | Profile name | No |
 | `POPSHOT_BIND_HOST`, `POPSHOT_PORT`, `POPSHOT_LOG_LEVEL` | Public service listener | No |
+| `POPSHOT_VAD_MIN_SPEECH_MS` | Active speech required to confirm a turn or barge-in | No |
 | `POPSHOT_OLLAMA_BASE_URL`, `POPSHOT_OLLAMA_MODEL` | Local LLM endpoint and tag | No |
 | `POPSHOT_KOKORO_BASE_URL`, `POPSHOT_KOKORO_VOICE` | Existing TTS service | No |
 | `POPSHOT_LLM_API_KEY`, `POPSHOT_TTS_API_KEY` | Optional Bearer tokens if local services enable authentication | Yes |

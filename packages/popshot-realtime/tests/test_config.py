@@ -52,11 +52,16 @@ def test_macos_onnx_profile_selects_explicit_local_graph_without_docker_metadata
 
 def test_environment_overrides_are_allowlisted_and_typed() -> None:
     config = load_config(
-        environ={"POPSHOT_PORT": "9000", "POPSHOT_KOKORO_VOICE": "am_michael"},
+        environ={
+            "POPSHOT_PORT": "9000",
+            "POPSHOT_VAD_MIN_SPEECH_MS": "192",
+            "POPSHOT_KOKORO_VOICE": "am_michael",
+        },
         root=ROOT,
     )
 
     assert config.server.port == 9000
+    assert config.vad.min_speech_ms == 192
     assert config.tts.voice == "am_michael"
 
 

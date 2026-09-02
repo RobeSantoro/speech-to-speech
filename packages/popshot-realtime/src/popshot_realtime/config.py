@@ -157,6 +157,7 @@ _ENV_OVERRIDES: dict[str, tuple[tuple[str, ...], Any]] = {
     "POPSHOT_BIND_HOST": (("server", "host"), str),
     "POPSHOT_PORT": (("server", "port"), int),
     "POPSHOT_LOG_LEVEL": (("server", "log_level"), str),
+    "POPSHOT_VAD_MIN_SPEECH_MS": (("vad", "min_speech_ms"), int),
     "POPSHOT_OLLAMA_BASE_URL": (("llm", "base_url"), str),
     "POPSHOT_OLLAMA_MODEL": (("llm", "model"), str),
     "POPSHOT_LLM_API_KEY": (("llm", "api_key"), str),
