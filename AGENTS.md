@@ -6,7 +6,7 @@
 - Treat `src/speech_to_speech/` as the controlled Hugging Face upstream surface. Keep local patches there minimal and list every one in `PATCHES.md`.
 - Put Popshot-owned code in `packages/popshot-realtime/`; do not add product-specific behavior to upstream modules unless the wrapper boundary cannot express it.
 - The supported local foundation profile is `config/profiles/macos-local.toml`. Do not silently download models during normal startup.
-- Do not modify `/Users/robesantoro/POP/popshot-app` from this repository.
+- Do not modify PopShot app checkouts (`RobeSantoro/popshot-app`) from this repository.
 
 ## Foundation checks
 
